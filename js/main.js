@@ -1,84 +1,61 @@
-// Entry point: wires the screens together.
-import { state, save, resetSave } from './state.js';
-import { $, show, onKeys, renderHud, banner, guide } from './ui.js';
-import { DAILY_BONUS, laneFromHandX, laneFromHandY } from './rules.js';
-import { sfx, startMusic, toggleMute } from './audio.js';
-import { startRace, setRaceLane } from './race.js';
-import { startCards } from './cards.js';
-import { startBoss, setLane } from './boss.js';
-import { startGesture, stopGesture } from './gesture.js';
-import { net, hostRoom, joinRoom, leave } from './net.js';
+// Entry point: team setup screen → match → winner screen.
+import { $, show, guide } from './ui.js';
+import { MIN_TEAM, MAX_TEAM, validateTeams } from './rules.js';
+import { startMatch } from './game.js';
+import { sfx, play, toggleMute } from './audio.js';
 
-function showBase() {
-  leave(); // close any co-op connection
-  show('base');
-  onKeys(null);
-  $('best').textContent = state.best;
-  renderHud();
-  const today = new Date().toDateString();
-  if (state.lastDaily !== today) { // daily bonus brings players back
-    state.lastDaily = today;
-    state.chips += DAILY_BONUS;
-    save();
-    renderHud();
-    setTimeout(() => banner(`🎁 Daily bonus +${DAILY_BONUS}🪙`), 400);
-  }
-  guide('base');
+const SAVE = 'sitolia-teams';
+const DEFAULT = [
+  { name: 'Red Rockets', players: ['Aarav', 'Diya'] },
+  { name: 'Blue Blasters', players: ['Kabir', 'Isha'] },
+];
+let teams = JSON.parse(localStorage.getItem(SAVE) || 'null') || DEFAULT;
+
+// Draw the two team cards with one input per player.
+function renderSetup() {
+  teams.forEach((t, i) => {
+    $(`tname${i}`).value = t.name;
+    $(`players${i}`).innerHTML = t.players.map((p, j) => `
+      <div class="prow"><input data-t="${i}" data-p="${j}" maxlength="14" placeholder="Player ${j + 1}">
+      <button class="x" data-t="${i}" data-p="${j}" ${t.players.length <= MIN_TEAM ? 'disabled' : ''} title="Remove">✕</button></div>`).join('');
+    $(`players${i}`).querySelectorAll('input').forEach(inp => { inp.value = t.players[+inp.dataset.p]; });
+    $(`add${i}`).disabled = t.players.length >= MAX_TEAM;
+    $(`count${i}`).textContent = `${t.players.length}/${MAX_TEAM}`;
+  });
 }
 
-// One raid = race → card shark → boss → back to base.
-$('play').onclick = () => startRace(() => startCards(() => startBoss(showBase)));
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.p !== undefined) teams[+el.dataset.t].players[+el.dataset.p] = el.value;
+  if (el.id === 'tname0' || el.id === 'tname1') teams[+el.id.slice(-1)].name = el.value;
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('button')) sfx.click();
+  const x = e.target.closest('.x');
+  if (x) { teams[+x.dataset.t].players.splice(+x.dataset.p, 1); renderSetup(); }
+});
+[0, 1].forEach(i => {
+  $(`add${i}`).onclick = () => { teams[i].players.push(''); renderSetup(); $(`players${i}`).querySelector('.prow:last-child input').focus(); };
+});
 
-// Audio: music starts on the first click (browsers block sound before that). Every button clicks.
-addEventListener('pointerdown', startMusic, { once: true });
-addEventListener('keydown', startMusic, { once: true });
-document.addEventListener('click', e => { if (e.target.closest('button')) sfx.click(); });
+$('start').onclick = () => {
+  const err = validateTeams(teams);
+  $('setup-msg').textContent = err;
+  if (err) return;
+  teams = teams.map(t => ({ name: t.name.trim(), players: t.players.map(p => p.trim()).filter(Boolean) }));
+  localStorage.setItem(SAVE, JSON.stringify(teams));
+  guide('howto').then(() => startMatch(teams, +$('target').value, showWinner));
+};
+
+function showWinner(team) {
+  $('winner-name').textContent = team.name;
+  $('winner-players').textContent = team.players.join(' · ');
+  show('winner');
+}
+$('again').onclick = () => startMatch(teams, +$('target').value, showWinner);
+$('newteams').onclick = () => { show('setup'); renderSetup(); };
+$('quit').onclick = () => { if (confirm('Quit this match?')) { show('setup'); renderSetup(); } };
+document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => guide(b.dataset.guide, true); });
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 
-$('reset').onclick = () => {
-  if (confirm('Delete all progress?')) { resetSave(); showBase(); }
-};
-
-// ❓ buttons re-open the tutorial for their screen.
-document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => guide(b.dataset.guide, true); });
-
-// ---------- Gesture mode ----------
-let gestureOn = false;
-$('gesture-btn').onclick = async () => {
-  gestureOn = !gestureOn;
-  $('gesture-btn').textContent = gestureOn ? '🖐 Gesture Mode: Loading…' : '🖐 Gesture Mode: Off';
-  try {
-    if (gestureOn) {
-      await guide('gesture', true);
-      await startGesture((x, y) => { setLane(laneFromHandX(x)); setRaceLane(laneFromHandY(y)); });
-      $('gesture-btn').textContent = '🖐 Gesture Mode: On';
-    } else stopGesture();
-  } catch (e) {
-    gestureOn = false;
-    stopGesture();
-    $('gesture-btn').textContent = '🖐 Gesture Mode: Off';
-    alert('Webcam not available: ' + e.message);
-  }
-};
-
-// ---------- Online co-op ----------
-const coopMsg = t => { $('coop-msg').textContent = t; };
-net.onError = e => coopMsg('⚠️ Connection problem: ' + (e.type === 'peer-unavailable' ? 'room not found, check the code' : e.message));
-
-$('coop-btn').onclick = () => { show('coop'); onKeys(null); coopMsg(''); guide('coop'); };
-$('coop-back').onclick = showBase;
-$('host').onclick = async () => {
-  coopMsg('Creating room…');
-  try {
-    const code = await hostRoom(() => startBoss(showBase, 'host'));
-    coopMsg(`Room code: ${code} — send it to your friend. Waiting for them to join…`);
-  } catch { /* shown by net.onError */ }
-};
-$('join').onclick = async () => {
-  const code = $('code').value.trim();
-  if (code.length !== 4) return coopMsg('Enter the 4-letter code.');
-  coopMsg('Joining…');
-  try { await joinRoom(code, () => startBoss(showBase, 'guest')); } catch { /* shown by net.onError */ }
-};
-
-showBase();
+renderSetup();

@@ -3,133 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jackpot Raiders</title>
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
+  <title>Sitolia Showdown</title>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&family=Bungee&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="hud">
-    <span title="Chips (money)">🪙 <b id="chips"></b></span>
-    <span title="Attack">⚔️ <b id="atk"></b></span>
-    <span title="Shield: reduces boss damage">🛡️ <b id="shield"></b></span>
-    <span title="Army health">❤️ <b id="maxhp"></b></span>
-    <span title="Current raid level">🏴 Raid <b id="raid"></b></span>
-    <button id="mute" class="mute" title="Sound on/off">🔊</button>
-  </header>
+  <button id="mute" class="mute" title="Sound on/off">🔊</button>
 
-  <main>
-    <!-- BASE: home screen -->
-    <section id="base" class="screen panel">
-      <h1>🎰 Jackpot Raiders</h1>
-      <p class="sub">Bet. Spin. Raid the Casino Boss.</p>
-      <div class="hero"><img src="assets/soldier.webp" alt="Your troop"><span class="vs">VS</span><img class="hero-boss" src="assets/boss.webp" alt="Casino Boss"></div>
-      <div class="map">
-        <div class="step">🏁<small>1. Race<br>beat the bots</small></div><span class="arrow">➜</span>
-        <div class="step">🃏<small>2. Card Shark<br>upgrade army</small></div><span class="arrow">➜</span>
-        <div class="step boss-step">👹<small>3. Boss<br>dodge &amp; hit</small></div>
+  <!-- SETUP: build two teams -->
+  <section id="setup" class="screen">
+    <div class="hero">
+      <img src="assets/pile.webp" alt="Sitolia stones and ball" class="hero-pile">
+      <div>
+        <h1>SITOLIA<br><span>SHOWDOWN</span></h1>
+        <p class="tag">Desi gully game. 2 teams. 7 stones. 1 ball. Full drama.</p>
       </div>
-      <p>Best raid cleared: <b id="best"></b></p>
-      <button id="play" class="btn big">▶ Start Raid</button><br>
-      <button id="coop-btn" class="btn">🌐 Online Co-op</button>
-      <button id="gesture-btn" class="btn">🖐 Gesture Mode: Off</button>
-      <button class="btn help-btn" data-guide="base">❓ How to Play</button>
-      <p class="help">Race: ↑ ↓ + Space · Cards: ↑ ↓ + Enter · Fight: ← → + Space</p>
-      <button id="reset" class="btn small">Reset progress</button>
-    </section>
+    </div>
+    <div class="teams">
+      <div class="team red">
+        <img src="assets/red.webp" alt="" class="avatar">
+        <input id="tname0" class="tname" maxlength="16" aria-label="Team 1 name">
+        <div id="players0"></div>
+        <button id="add0" class="btn ghost">+ Add player</button> <span id="count0" class="count"></span>
+      </div>
+      <div class="vs">VS</div>
+      <div class="team blue">
+        <img src="assets/blue.webp" alt="" class="avatar">
+        <input id="tname1" class="tname" maxlength="16" aria-label="Team 2 name">
+        <div id="players1"></div>
+        <button id="add1" class="btn ghost">+ Add player</button> <span id="count1" class="count"></span>
+      </div>
+    </div>
+    <p class="rules">2–5 players per team · one laptop: attacker on keyboard, defender on mouse</p>
+    <label class="target">First to <select id="target"><option>3</option><option selected>5</option><option>7</option></select> points</label>
+    <p id="setup-msg" class="err"></p>
+    <button id="start" class="btn big">▶ KHEL SHURU!</button>
+    <button class="btn ghost" data-guide="howto">❓ How to play</button>
+  </section>
 
-    <!-- RACE: drive against 3 bots -->
-    <section id="race" class="screen panel" hidden>
-      <button class="help-btn corner" data-guide="race">❓</button>
-      <h2>🏁 Race the bots! ↑ ↓ switch lanes · SPACE = nitro</h2>
-      <div id="pick-row"></div>
-      <canvas id="road" width="800" height="340"></canvas>
-      <div class="controls">
-        <button id="up" class="btn">▲ Up</button>
-        <button id="nitro" class="btn">🔥 Nitro</button>
-        <button id="down" class="btn">▼ Down</button>
-      </div>
-      <p id="race-msg" class="msg"></p>
-      <button id="race-next" class="btn big" hidden>Continue → Card Shark</button>
-    </section>
+  <!-- GAME -->
+  <section id="game" class="screen" hidden>
+    <div class="scoreboard">
+      <div class="side red"><b id="name0"></b><span id="role0" class="role"></span><ul id="roster0"></ul></div>
+      <div class="score"><span id="score0">0</span> : <span id="score1">0</span></div>
+      <div class="side blue"><b id="name1"></b><span id="role1" class="role"></span><ul id="roster1"></ul></div>
+    </div>
+    <p id="turn" class="turn"></p>
+    <canvas id="field" width="960" height="540"></canvas>
+    <p id="caption" class="caption"></p>
+    <button class="btn ghost" data-guide="howto">❓ Rules</button>
+    <button id="quit" class="btn ghost">✕ Quit</button>
+  </section>
 
-    <!-- CARDS: Higher or Lower for army upgrades -->
-    <section id="cards" class="screen panel" hidden>
-      <button class="help-btn corner" data-guide="cards">❓</button>
-      <h2>🃏 Card Shark — Higher or Lower?</h2>
-      <div class="table">
-        <div class="hand"><div id="card-now" class="pcard back">?</div><div id="card-next" class="pcard back">?</div></div>
-        <ol id="ladder" class="ladder"></ol>
-      </div>
-      <button id="deal" class="btn big">🃏 Deal</button>
-      <div class="controls">
-        <button id="hi" class="btn">▲ Higher</button>
-        <button id="cash" class="btn">💰 Cash out (Enter)</button>
-        <button id="lo" class="btn">▼ Lower</button>
-      </div>
-      <p id="cards-msg" class="msg"></p>
-      <button id="cards-next" class="btn">Fight the Boss →</button>
-    </section>
+  <!-- WINNER -->
+  <section id="winner" class="screen" hidden>
+    <div class="trophy">🏆</div>
+    <h1 id="winner-name"></h1>
+    <p id="winner-players" class="tag"></p>
+    <p class="tag">6… 7! Jeet gaye! 🎉</p>
+    <button id="again" class="btn big">🔁 Rematch</button>
+    <button id="newteams" class="btn ghost">New teams</button>
+  </section>
 
-    <!-- BOSS: side-view fighting arena -->
-    <section id="boss" class="screen panel fight" hidden>
-      <button class="help-btn corner" data-guide="boss">❓</button>
-      <div class="fight-top">
-        <div class="fbar">
-          <div class="fname">SIR CLANK <small>(YOU)</small></div>
-          <div class="bar"><div id="army-hp" class="fill green"></div><span id="army-hp-text" class="bar-text"></span></div>
-        </div>
-        <div id="phase" class="round"></div>
-        <div class="fbar right">
-          <div class="fname">JACKPOT GOLEM</div>
-          <div class="bar"><div id="boss-hp" class="fill red"></div><span id="boss-hp-text" class="bar-text"></span></div>
-        </div>
-      </div>
-      <p id="boss-status" class="status"></p>
-      <div class="strike"><div id="strike-fill"></div></div>
-      <div id="arena" class="arena">
-        <div id="zones"></div>
-        <img id="ally" class="fighter ally" src="assets/soldier.webp" alt="Ally" hidden>
-        <img id="fighter" class="fighter" src="assets/soldier.webp" alt="You">
-        <div class="boss-spot"><span id="reels">❔</span><img id="boss-img" src="assets/boss.webp" alt="Casino Boss"></div>
-      </div>
-      <p id="combo" class="combo"></p>
-      <div class="controls">
-        <button id="left" class="btn">◀ Move</button>
-        <button id="attack" class="btn big">⚔️ Attack (Space)</button>
-        <button id="right" class="btn">Move ▶</button>
-      </div>
-      <p id="boss-msg" class="msg"></p>
-      <button id="boss-next" class="btn big" hidden>Back to Base</button>
-    </section>
-
-    <!-- CO-OP: host or join a room -->
-    <section id="coop" class="screen panel" hidden>
-      <button class="help-btn corner" data-guide="coop">❓</button>
-      <h2>🌐 Online Co-op — beat a stronger boss together</h2>
-      <button id="host" class="btn big">🏠 Host a room</button>
-      <p class="or">— or —</p>
-      <input id="code" maxlength="4" placeholder="CODE" autocomplete="off">
-      <button id="join" class="btn">🔗 Join</button>
-      <p id="coop-msg" class="msg"></p>
-      <button id="coop-back" class="btn small">← Back</button>
-    </section>
-  </main>
-
-  <!-- Tutorial card (shown the first time you open each screen) -->
+  <!-- Tutorial card -->
   <div id="guide" class="overlay" hidden>
     <div class="card">
       <h2 id="guide-title"></h2>
       <ol id="guide-body"></ol>
-      <button id="guide-ok" class="btn big">Got it! ▶</button>
+      <button id="guide-ok" class="btn big">Samajh gaya! ▶</button>
     </div>
-  </div>
-
-  <!-- Webcam preview with the 3 lane zones -->
-  <div id="cam-box" hidden>
-    <video id="cam" autoplay playsinline muted></video>
-    <div class="zones"><div class="zone-cell">LEFT</div><div class="zone-cell">MIDDLE</div><div class="zone-cell">RIGHT</div></div>
-    <div id="hand-dot"></div>
-    <p id="cam-msg">Show your palm ✋</p>
   </div>
 
   <script type="module" src="js/main.js"></script>
