@@ -4,6 +4,7 @@ import { validateTeams } from './rules.js';
 import { startMatch, padKey, padThrow, padThrowRelease } from './game.js';
 import { sfx, toggleMute } from './audio.js';
 import { net, hostRoom, joinRoom, send, leave } from './net.js';
+import './tutorial.js';
 
 const TEAM_NAMES = ['Red Rockets', 'Blue Blasters'];
 let lobby = []; // host only: [{ id, name, team }]

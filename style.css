@@ -166,3 +166,11 @@ h1 span { color: #fff; font-size: .62em; text-shadow: 3px 3px 0 var(--teal); }
 #prompt { top: 44px; }
 /* Phones held sideways: the big prompt already says what to do, so drop the long help line to give the field room */
 @media (max-height: 500px) { #turn, #caption { display: none; } }
+
+/* Tutorial pop-up */
+.tut { position: relative; width: min(860px, 96vw); max-height: 94vh; overflow: auto; }
+.tut-x { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; background: #e33; color: #fff; font-size: 20px; cursor: pointer; z-index: 2; }
+.tut-media img, .tut-media video { width: 100%; max-height: 58vh; aspect-ratio: 16/10; object-fit: contain; background: #000; border-radius: 12px; display: block; }
+.tut-text { margin: 12px 0; font-size: clamp(14px, 2.4vw, 18px); min-height: 3em; }
+.tut-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tut-nav span { color: #ffd84d; letter-spacing: 2px; }

@@ -47,7 +47,7 @@
     </div>
 
     <label class="target">First to <select id="target"><option>3</option><option selected>5</option><option>7</option></select> points</label>
-    <button class="btn ghost" data-guide="howto">❓ How to play</button>
+    <div class="row"><button id="tut-open" class="btn">🎬 Tutorial</button> <button class="btn ghost" data-guide="howto">❓ How to play</button></div>
   </section>
 
   <!-- GAME -->
@@ -100,6 +100,16 @@
       <h2 id="guide-title"></h2>
       <ol id="guide-body"></ol>
       <button id="guide-ok" class="btn big">Samajh gaya! ▶</button>
+    </div>
+  </div>
+
+  <!-- Video tutorial pop-up: closing it leaves you on the home screen -->
+  <div id="tut" class="overlay" hidden>
+    <div class="card tut">
+      <button id="tut-x" class="tut-x" aria-label="Close tutorial">✕</button>
+      <div id="tut-media" class="tut-media"></div>
+      <p id="tut-text" class="tut-text"></p>
+      <div class="tut-nav"><button id="tut-prev" class="btn ghost">◀ Back</button><span id="tut-dots"></span><button id="tut-next" class="btn">Next ▶</button></div>
     </div>
   </div>
 

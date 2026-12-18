@@ -1,14 +1,14 @@
 # 🪨 Sitolia Showdown
 
+![5 devices playing in one room](assets/demo.gif)
+
 **The Indian gully game Sitolia (Pithu / Lagori / Seven Stones), online in 3D.** 2 teams of 2–5 players, each on their own phone or computer. No install, no sign-up: one link, one room code.
 
 | ▶ **Play now** | 🎞️ **Pitch deck** | 🎬 **Demo video** |
 |---|---|---|
-| **https://jackpot-raiders.vercel.app** | [Interactive deck](https://claude.ai/artifact/RXuc84UqoSADnhnfusEijG) · [same deck on Vercel](https://jackpot-raiders.vercel.app/deck/) | [5 devices, one room (mp4)](assets/demo.mp4) · [3-min talk track (PDF)](presenting-in-3-minutes.pdf) |
+| **https://jackpot-raiders.vercel.app** | [Interactive deck](https://claude.ai/artifact/RXuc84UqoSADnhnfusEijG) · [same deck on Vercel](https://jackpot-raiders.vercel.app/deck/) | [5 devices, one room (mp4)](assets/demo.mp4) |
 
 *Built solo for **BUILD YOUR SAGA** (AWS Student Builder Group, IIPS DAVV), Dec 2026.*
-
-![5 devices playing in one room](assets/demo.gif)
 
 *One room, 5 players, recorded at the same time. Top: Chromium desktop (host) · Chromium (Brave/Edge engine) · Safari engine (WebKit). Bottom: iPhone 13 · Android Pixel 7, both sideways. Automated browsers on one Mac, not real phones.*
 
