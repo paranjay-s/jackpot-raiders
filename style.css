@@ -47,3 +47,35 @@ h1 { font-size: 2.6rem; margin: 0 0 8px; color: #ffd84a; }
 /* Webcam preview, mirrored so it feels like a mirror */
 #cam { position: fixed; right: 10px; bottom: 10px; width: 160px; border: 3px solid #f5c542;
   border-radius: 10px; transform: scaleX(-1); }
+
+/* ---------- Animations ---------- */
+body { background: radial-gradient(circle at 50% 0, #4caf50, #1b5e20 60%, #0d2e12); background-attachment: fixed; }
+body::before { content: '🪙 ♠️ 🎲 ♥️ 🪙 ♣️ 🎰 ♦️'; position: fixed; inset: 0; z-index: -1; font-size: 3rem; opacity: .07;
+  letter-spacing: 2em; line-height: 3em; word-break: break-all; animation: drift 40s linear infinite; }
+@keyframes drift { to { transform: translateY(-50%); } }
+.screen:not([hidden]) { animation: enter .35s cubic-bezier(.2, 1.4, .5, 1); }
+@keyframes enter { from { opacity: 0; transform: scale(.9) translateY(20px); } }
+h1 { animation: bob 2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(-1deg); } }
+.btn { transition: transform .1s, filter .1s; }
+.btn:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-2px); }
+.btn.big:not(:disabled):not([hidden]) { animation: glow 1.4s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 4px 0 #4a2c10, 0 0 22px #ffd84a; } }
+.pop { animation: pop .3s; }
+@keyframes pop { 50% { transform: scale(1.4); color: #ffd84a; } }
+.racing .runner { animation: hop .25s ease-in-out infinite alternate; }
+@keyframes hop { to { margin-top: -6px; } }
+.slot.lit { box-shadow: 0 0 18px #ffd84a; }
+.slot.win { animation: pop .5s 3; background: #7CFC00; color: #234; }
+.boss-face { display: inline-block; }
+.boss-face.hit { animation: shake .25s; }
+@keyframes shake { 25% { transform: translateX(-8px) rotate(-4deg); } 75% { transform: translateX(8px) rotate(4deg); } }
+.panel.hurt { animation: hurt .35s; }
+@keyframes hurt { 30% { background: #c0392b; transform: translateX(6px); } }
+.float { position: fixed; pointer-events: none; font-size: 1.8rem; color: #ffd84a; z-index: 9;
+  animation: rise .9s ease-out forwards; }
+@keyframes rise { to { transform: translateY(-80px) scale(1.4); opacity: 0; } }
+.troops { transition: transform .15s; }
+.lane .troops { animation: hop .4s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+.lane-row .btn.picked:disabled { filter: none; opacity: 1; }

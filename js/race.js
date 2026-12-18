@@ -1,6 +1,6 @@
 // Race: bet on one racer, press BOOST when the marker is in the green zone.
 import { state, save } from './state.js';
-import { $, show, onKeys, renderHud } from './ui.js';
+import { $, show, onKeys, renderHud, floatText } from './ui.js';
 import { RACERS, BET, payout } from './rules.js';
 
 export function startRace(next) {
@@ -32,6 +32,7 @@ export function startRace(next) {
     document.querySelectorAll('.pick')[i].classList.add('picked');
     $('boost').disabled = false;
     running = true;
+    $('track').classList.add('racing');
     requestAnimationFrame(tick);
   }
 
@@ -41,6 +42,7 @@ export function startRace(next) {
     $('boost').disabled = true;
     const perfect = marker > 40 && marker < 60;
     pos[pick] += perfect ? 12 : 2;
+    floatText(perfect ? '⚡⚡⚡' : '⚡', $('runner' + pick));
     $('race-msg').textContent = perfect ? '⚡ PERFECT BOOST!' : 'Missed the green… small boost';
   }
 
@@ -56,8 +58,10 @@ export function startRace(next) {
     if (pos[leader] < 100) return requestAnimationFrame(tick);
 
     running = false;
+    $('track').classList.remove('racing');
     $('boost').disabled = true;
     const won = payout(BET, leader === pick);
+    if (won) floatText(`+${won}🪙`, $('runner' + leader));
     state.chips += won;
     save();
     renderHud();

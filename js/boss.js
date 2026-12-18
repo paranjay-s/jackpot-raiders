@@ -1,7 +1,7 @@
 // Boss fight: 3 lanes. The boss spins its reel, warns which lanes it will hit,
 // then strikes. Keep your troops out of red lanes; attack from the ⭐ lane for double damage.
 import { state, save } from './state.js';
-import { $, show, onKeys, renderHud } from './ui.js';
+import { $, show, onKeys, renderHud, animate, floatText } from './ui.js';
 import { REELS, bossMaxHp, bossPhase, bossDamage, bossTargets, warnMs, attackDamage, raidReward } from './rules.js';
 
 let lane = 1;      // which lane your troops stand in (0, 1, 2)
@@ -48,7 +48,10 @@ function bossTurn(f) {
 function strike(f) {
   if (f !== fight || f.over) return;
   if (f.targets.includes(lane)) {
-    f.armyHp -= bossDamage(bossPhase(f.hp, f.max), state.army.shield, f.symbol);
+    const dmg = bossDamage(bossPhase(f.hp, f.max), state.army.shield, f.symbol);
+    f.armyHp -= dmg;
+    animate($('boss'), 'hurt');
+    floatText('-' + dmg + '❤️', $('army-hp'));
   }
   f.targets = [];
   draw();
@@ -62,7 +65,10 @@ function attack() {
   const now = performance.now();
   if (now - f.lastHit < 350) return; // cooldown so spamming doesn't win
   f.lastHit = now;
-  f.hp -= attackDamage(state.army.attack, lane === f.weak);
+  const dmg = attackDamage(state.army.attack, lane === f.weak);
+  f.hp -= dmg;
+  animate(document.querySelector('.boss-face'), 'hit');
+  floatText((lane === f.weak ? 'CRIT ' : '') + '-' + dmg, $('boss-hp'));
   draw();
   if (f.hp <= 0) end(true);
 }
@@ -91,7 +97,7 @@ function draw() {
   $('phase').textContent = 'Phase ' + bossPhase(f.hp, f.max);
   $('lanes').innerHTML = [0, 1, 2].map(i => `
     <div class="lane ${f.targets.includes(i) ? 'danger' : ''}">
-      <div>${i === f.weak ? '⭐' : ''}</div>
-      <div>${i === lane ? '🪖🪖🪖' : ''}</div>
+      <div>${f.targets.includes(i) ? '👊⚠️' : ''} ${i === f.weak ? '⭐' : ''}</div>
+      <div class="troops">${i === lane ? '🪖🪖🪖' : ''}</div>
     </div>`).join('');
 }

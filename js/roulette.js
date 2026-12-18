@@ -28,7 +28,7 @@ export function startRoulette(next) {
     state.chips -= SPIN_COST;
     renderHud();
     timer = setInterval(() => {
-      slots[at].classList.remove('lit');
+      slots[at].classList.remove('lit', 'win');
       at = (at + 1) % slots.length;
       slots[at].classList.add('lit');
     }, 90);
@@ -38,6 +38,7 @@ export function startRoulette(next) {
   function stop() {
     clearInterval(timer);
     timer = null;
+    slots[at].classList.add('win');
     PRIZES[at].apply(state);
     save();
     renderHud();

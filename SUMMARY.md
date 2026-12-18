@@ -22,5 +22,5 @@ Plain HTML/CSS/JS ES modules, no build, no framework. Pure math lives in js/rule
 Real money · real-time frame-sync multiplayer · base-building map · copied Clash of Clans art
 
 ## Failed / known issues
-- No browser test yet (only node syntax + rule tests)
-- Competition documents not received yet; rules unchecked
+- Headless Chromium full-raid test: passes, 0 console errors (17:10)
+- Rules read (official_docs/): deadline 18 Dec 10 PM, public repo + regular commits, live URL, PPT, desktop browser, solo
