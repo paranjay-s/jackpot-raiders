@@ -162,6 +162,7 @@ function startOnline() {
   guide('howto').then(() => startMatch(onlineTeams, target, showWinner, 'host'));
 }
 document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => guide(b.dataset.guide, true); });
+$('view-toggle').onclick = () => localStorage.setItem('sitolia-2d', localStorage.getItem('sitolia-2d') === '1' ? '0' : '1');
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 
 renderSetup();

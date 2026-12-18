@@ -15,7 +15,7 @@ Local multiplayer Sitolia/Pithu: 2 teams × 2–5 players on one laptop. Throw (
 
 ## To do ⏳
 - [ ] Human playtest in Safari (balance: throw power ×6, defender lob 0.85 s, cooldown 1.1 s, rebuild 45 s)
-- [ ] Light 3D field (Three.js) — only if time; 2D stays as fallback
+- 3D view (js/view3d.js, Three.js CDN, lazy): renders the same 2D game state in 3D (stones = cylinders, chars = cut-outs, shadows, follow camera); defender click raycast to ground; 2D/3D toggle; auto-fallback to 2D if 3D fails
 - [ ] PPT (must be ready tonight)
 
 ## Not doing ❌

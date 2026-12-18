@@ -2,6 +2,7 @@
 // (attacker restacks the stones while a defender throws the ball at them).
 import { $, show, banner } from './ui.js';
 import { sfx, play } from './audio.js';
+const groundX = (...a) => view3d?.groundX(...a);
 import { net, send, connectedIds } from './net.js';
 import { STONES, REBUILD_SECONDS, MEMES, stoneWidth, STONE_H, canPick, stepBall, lobVelocity, hitsRect, nextAlive } from './rules.js';
 
@@ -13,6 +14,11 @@ const ART = { field: img('assets/field.webp'), chars: [img('assets/red.webp'), i
 const FACES_RIGHT = [true, false]; // red boy faces right, blue girl faces left in the art
 
 let g = null; // the current match
+
+// 3D view loads separately; if it fails (old browser, no WebGL, offline CDN) the 2D view is used.
+let view3d = null;
+import('./view3d.js').then(m => { view3d = m; }).catch(() => {});
+export const use3d = () => !!view3d && localStorage.getItem('sitolia-2d') !== '1';
 
 // ---------- Setup ----------
 // mode: 'local' (one laptop), 'host' (runs the game, sends state) or 'guest' (sends inputs, draws state).
@@ -80,7 +86,7 @@ function bindInputs() {
   cv.onpointerdown = e => {
     const p = pos(e);
     if (g.phase === 'aim' && !g.ball && isMe(throwerId())) g.drag = { start: p, now: p };
-    if (g.phase === 'rebuild' && isMe(defenderId())) act({ kind: 'def', x: p.x });
+    if (g.phase === 'rebuild' && isMe(defenderId())) act({ kind: 'def', x: use3d() ? groundX($('field3d'), e.clientX, e.clientY) ?? p.x : p.x });
   };
   cv.onpointermove = e => { if (g.drag) g.drag.now = pos(e); };
   cv.onpointerup = () => {
@@ -313,8 +319,29 @@ function drawChar(c, team, x, lift, faceRight, label) {
   c.fillText(label, x, y - 7);
 }
 
+// Dotted aim path: where the ball would fly if released now.
+function aimPath() {
+  if (!g.drag) return [];
+  const p = { x: THROW_X + 30, y: GROUND - 90, ...aimVelocity(g.drag) }, pts = [];
+  for (let k = 0; k < 30; k++) { for (let s = 0; s < 4; s++) stepBall(p, 0.012); pts.push({ x: p.x, y: p.y }); }
+  return pts;
+}
+
 function draw(now) {
   const c = $('field').getContext('2d');
+  $('field3d').hidden = !use3d();
+  if (use3d()) {
+    const at = g.attack;
+    view3d.render3d($('field3d'), {
+      GROUND, PILE_X, stacked: g.stacked, loose: g.loose, ball: g.ball, aim: aimPath(),
+      glow: g.phase === 'rebuild' ? g.stacked : -1, carry: g.runner?.carry?.i, runner: g.runner,
+      attacker: g.runner ? { team: at, x: g.runner.x, lift: g.runner.y } : g.phase === 'aim' ? { team: at, x: THROW_X, lift: 0 } : null,
+      defender: { team: 1 - at, x: DEF_X },
+    });
+    c.clearRect(0, 0, W, H); // the 2D canvas stays on top for input + the timer
+    drawTimer(c, now);
+    return;
+  }
   c.drawImage(ART.field, 0, 0, W, H);
 
   // Pile
@@ -332,18 +359,18 @@ function draw(now) {
   drawChar(c, 1 - at, DEF_X, 0, false, d.players[defender()]);
 
   // Aim preview: dotted path of where the ball would go
-  if (g.drag) {
-    const p = { x: THROW_X + 30, y: GROUND - 90, ...aimVelocity(g.drag) };
-    c.fillStyle = '#fff';
-    for (let k = 0; k < 30; k++) { for (let s = 0; s < 4; s++) stepBall(p, 0.012); c.beginPath(); c.arc(p.x, p.y, 4 - k * 0.1, 0, 7); c.fill(); }
-  }
+  c.fillStyle = '#fff';
+  aimPath().forEach((p, k) => { c.beginPath(); c.arc(p.x, p.y, 4 - k * 0.1, 0, 7); c.fill(); });
   // Ball (+ landing shadow for defender throws)
   if (g.ball) {
     if (g.ball.target) { c.fillStyle = '#f008'; c.beginPath(); c.ellipse(g.ball.target, GROUND, 22, 6, 0, 0, 7); c.fill(); }
     c.fillStyle = '#c6ff00'; c.strokeStyle = '#333';
     c.beginPath(); c.arc(g.ball.x, g.ball.y, 10, 0, 7); c.fill(); c.stroke();
   }
-  // Rebuild timer
+  drawTimer(c, now);
+}
+
+function drawTimer(c, now) {
   if (g.phase === 'rebuild' && !g.over) {
     const left = Math.max(0, (g.rebuildEnd - now) / 1000);
     c.fillStyle = '#000a'; c.fillRect(W / 2 - 160, 12, 320, 26);
