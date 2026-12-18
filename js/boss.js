@@ -6,8 +6,10 @@ import { $, show, onKeys, renderHud, animate, floatText, banner, guide } from '.
 import { REELS, bossMaxHp, bossPhase, bossDamage, bossTargets, warnMs, attackDamage,
   raidReward, comboMult, DODGE_BONUS, COOP_HP_MULT } from './rules.js';
 import { net } from './net.js';
+import { sfx } from './audio.js';
 
 const LANES = ['LEFT', 'MIDDLE', 'RIGHT'];
+const ZONE_X = ['12%', '35%', '58%']; // where the fighter stands in each zone
 let lane = 1;      // which lane your troops stand in (0, 1, 2)
 let fight = null;  // the current fight; replaced on every new fight so old timers stop
 
@@ -29,6 +31,8 @@ export function startBoss(next, coop = null) {
 
   $('reels').textContent = '❔';
   $('boss').classList.remove('phase2', 'phase3');
+  $('boss-img').className = '';
+  $('fighter').className = 'fighter';
   $('boss-status').textContent = coop === 'guest' ? 'Waiting for the host…' : 'Get ready…';
   $('boss-msg').textContent = '';
   $('boss-next').hidden = true;
@@ -36,7 +40,7 @@ export function startBoss(next, coop = null) {
   $('left').onclick = () => setLane(lane - 1);
   $('right').onclick = () => setLane(lane + 1);
   $('attack').onclick = attack;
-  $('lanes').onclick = e => { const el = e.target.closest('.lane'); if (el) setLane(+el.dataset.i); };
+  $('zones').onclick = e => { const el = e.target.closest('.fzone'); if (el) setLane(+el.dataset.i); };
   onKeys(k => {
     if (k === 'ArrowLeft' || k === 'a') setLane(lane - 1);
     else if (k === 'ArrowRight' || k === 'd') setLane(lane + 1);
@@ -51,7 +55,12 @@ export function startBoss(next, coop = null) {
   }
   if (coop === 'guest') net.send({ t: 'lane', lane });
   draw();
-  guide('boss').then(() => { if (coop !== 'guest') setTimeout(() => bossTurn(f), 1200); });
+  guide('boss').then(async () => {
+    banner('ROUND 1'); sfx.beep();
+    await new Promise(r => setTimeout(r, 900));
+    banner('FIGHT!'); sfx.go();
+    if (coop !== 'guest') setTimeout(() => bossTurn(f), 900);
+  });
 }
 
 // ---------- Boss logic (solo + host) ----------
@@ -71,6 +80,7 @@ function strike(f) {
   const dmg = bossDamage(f.phase, state.army.shield, f.symbol);
   const hits = [lane, f.allyLane].filter(l => l !== null && f.targets.includes(l)).length;
   f.armyHp -= dmg * hits;
+  slamFx();
   feedback(f.targets.includes(lane), dmg);
   f.targets = [];
   draw();
@@ -81,8 +91,8 @@ function strike(f) {
 
 function hitBoss(f, dmg) {
   f.hp -= dmg;
-  animate(document.querySelector('.boss-face'), 'hit');
-  floatText('-' + dmg, $('boss-hp'), f.combo > 1 ? 'gold' : '');
+  animate($('boss-img'), 'hit');
+  floatText('-' + dmg, $('boss-img'), f.combo > 1 ? 'gold' : '');
   const p = bossPhase(f.hp, f.max);
   if (p > f.phase) { f.phase = p; phaseBanner(p); }
   if (f.hp <= 0) return end(f, true);
@@ -98,10 +108,13 @@ function attack() {
   f.lastHit = now;
   if (f.coop === 'guest') { // the host does the math for guest attacks
     net.send({ t: 'atk', attack: state.army.attack });
-    animate(document.querySelector('.boss-face'), 'hit');
+    animate($('fighter'), 'lunge');
+    sfx.hit();
     return;
   }
   const weak = lane === f.weak;
+  animate($('fighter'), 'lunge');
+  (weak ? sfx.crit : sfx.hit)();
   f.combo = weak ? f.combo + 1 : 0;
   if (f.combo === 5 || f.combo === 10) banner(`🔥 COMBO ×${f.combo}!`);
   hitBoss(f, Math.round(attackDamage(state.army.attack, weak) * comboMult(f.combo)));
@@ -116,15 +129,20 @@ function end(f, won) {
     state.chips += reward;
     state.best = Math.max(state.best, state.raid);
     state.raid += 1;
-    banner('🏆 VICTORY!');
+    banner(f.armyHp >= f.armyMax ? 'FLAWLESS VICTORY' : 'K.O.!');
+    sfx.win();
+    $('boss-img').classList.add('dead');
     $('boss-msg').textContent = `Boss defeated! +${reward}🪙 — the next raid is harder and pays more.`;
   } else {
-    banner('💀 DEFEAT');
+    banner('💀 YOU LOSE');
+    sfx.lose();
+    $('fighter').classList.add('dead');
     $('boss-msg').textContent = 'Your army fell. Upgrade on the roulette and try again!';
   }
   $('boss-status').textContent = '';
   $('strike-fill').style.transition = 'none';
   $('strike-fill').style.width = '0';
+  $('boss-img').classList.remove('windup');
   save();
   renderHud();
   draw();
@@ -146,6 +164,7 @@ function fromGuest(f, m) {
 
 function fromHost(f, m) {
   if (f !== fight || f.over || m.t !== 'state') return;
+  if (f.targets.length && !m.targets.length) slamFx();
   if (f.targets.length && !m.targets.length) feedback(f.targets.includes(lane), f.armyHp - m.armyHp);
   if (m.phase > f.phase) phaseBanner(m.phase);
   Object.assign(f, { hp: m.hp, max: m.max, armyHp: m.armyHp, armyMax: m.armyMax, targets: m.targets,
@@ -167,6 +186,8 @@ function partnerLeft(f) {
 function telegraph(f, warn) {
   $('reels').textContent = f.symbol;
   animate($('reels'), 'pop');
+  $('boss-img').classList.add('windup');
+  sfx.flip();
   const what = f.symbol === '7️⃣' ? ' (DOUBLE damage!)' : '';
   $('boss-status').textContent = `Boss aims at ${f.targets.map(i => LANES[i]).join(' + ')}${what} — MOVE!`;
   const fill = $('strike-fill');
@@ -178,21 +199,31 @@ function telegraph(f, warn) {
   draw();
 }
 
+function slamFx() {
+  $('boss-img').classList.remove('windup');
+  animate($('boss-img'), 'slam');
+  animate($('arena'), 'quake');
+  sfx.slam();
+}
+
 function feedback(wasHit, dmg) {
   if (wasHit) {
-    animate($('boss'), 'hurt');
+    animate($('fighter'), 'ouch');
+    sfx.hurt();
     floatText(`-${dmg}❤️`, $('army-hp'), 'red');
     if (fight.combo > 1) floatText('combo lost', $('army-hp'));
     fight.combo = 0;
   } else {
     state.chips += DODGE_BONUS;
+    sfx.coin();
     renderHud();
-    floatText(`DODGED! +${DODGE_BONUS}🪙`, document.querySelector('.lane .me') || $('lanes'), 'gold');
+    floatText(`DODGED! +${DODGE_BONUS}🪙`, $('fighter'), 'gold');
   }
 }
 
 function phaseBanner(p) {
-  banner(`⚠️ PHASE ${p}! Boss is faster`);
+  banner(`ROUND ${p}! Boss is faster`);
+  sfx.beep();
   $('boss').classList.add('phase' + p);
 }
 
@@ -201,21 +232,19 @@ function draw() {
   if (!f) return;
   const hp = Math.max(0, Math.ceil(f.hp)), army = Math.max(0, f.armyHp);
   $('boss-hp').style.width = hp / f.max * 100 + '%';
-  $('boss-hp-text').textContent = `👹 Boss ${hp} / ${f.max}`;
+  $('boss-hp-text').textContent = `${hp} / ${f.max}`;
   $('army-hp').style.width = army / f.armyMax * 100 + '%';
-  $('army-hp-text').textContent = `🪖 Your army ${army} / ${f.armyMax}`;
-  $('phase').textContent = `Phase ${f.phase}/3` + (f.coop ? ' · 🌐 Co-op' : '');
-  $('combo').textContent = f.combo > 1 ? `🔥 COMBO ×${f.combo} (+${Math.round((comboMult(f.combo) - 1) * 100)}% dmg)` : '';
-  $('lanes').innerHTML = [0, 1, 2].map(i => `
-    <div class="lane ${f.targets.includes(i) ? 'danger' : ''} ${i === f.weak ? 'weak' : ''}" data-i="${i}">
-      <div class="tags">
-        ${f.targets.includes(i) ? '<b class="tag red">💥 INCOMING</b>' : ''}
-        ${i === f.weak ? '<b class="tag gold">⭐ WEAK SPOT ×2</b>' : ''}
-      </div>
-      <div class="units">
-        ${i === f.allyLane ? '<div class="unit ally"><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><small>ALLY</small></div>' : ''}
-        ${i === lane ? '<div class="unit me"><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><small>YOU</small></div>' : ''}
-      </div>
-      <div class="lane-name">${LANES[i]}</div>
+  $('army-hp-text').textContent = `${army} / ${f.armyMax}`;
+  $('phase').textContent = `ROUND ${f.phase}`;
+  $('combo').textContent = f.combo > 1 ? `🔥 ${f.combo} HIT COMBO (+${Math.round((comboMult(f.combo) - 1) * 100)}%)` : '';
+  // Fighters stand on one of 3 floor zones; CSS moves them smoothly.
+  $('fighter').style.left = ZONE_X[lane];
+  $('ally').hidden = f.allyLane === null;
+  if (f.allyLane !== null) $('ally').style.left = ZONE_X[f.allyLane];
+  $('zones').innerHTML = [0, 1, 2].map(i => `
+    <div class="fzone ${f.targets.includes(i) ? 'danger' : ''} ${i === f.weak ? 'weak' : ''}" data-i="${i}">
+      ${f.targets.includes(i) ? '<b class="tag red">💥 INCOMING</b>' : ''}
+      ${i === f.weak ? '<b class="tag gold">⭐ WEAK SPOT ×2</b>' : ''}
+      <span class="zone-name">${LANES[i]}</span>
     </div>`).join('');
 }

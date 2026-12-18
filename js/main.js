@@ -1,9 +1,10 @@
 // Entry point: wires the screens together.
 import { state, save, resetSave } from './state.js';
 import { $, show, onKeys, renderHud, banner, guide } from './ui.js';
-import { DAILY_BONUS } from './rules.js';
-import { startRace } from './race.js';
-import { startRoulette } from './roulette.js';
+import { DAILY_BONUS, laneFromHandX, laneFromHandY } from './rules.js';
+import { sfx, startMusic, toggleMute } from './audio.js';
+import { startRace, setRaceLane } from './race.js';
+import { startCards } from './cards.js';
 import { startBoss, setLane } from './boss.js';
 import { startGesture, stopGesture } from './gesture.js';
 import { net, hostRoom, joinRoom, leave } from './net.js';
@@ -25,8 +26,14 @@ function showBase() {
   guide('base');
 }
 
-// One raid = race → roulette → boss → back to base.
-$('play').onclick = () => startRace(() => startRoulette(() => startBoss(showBase)));
+// One raid = race → card shark → boss → back to base.
+$('play').onclick = () => startRace(() => startCards(() => startBoss(showBase)));
+
+// Audio: music starts on the first click (browsers block sound before that). Every button clicks.
+addEventListener('pointerdown', startMusic, { once: true });
+addEventListener('keydown', startMusic, { once: true });
+document.addEventListener('click', e => { if (e.target.closest('button')) sfx.click(); });
+$('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 
 $('reset').onclick = () => {
   if (confirm('Delete all progress?')) { resetSave(); showBase(); }
@@ -43,7 +50,7 @@ $('gesture-btn').onclick = async () => {
   try {
     if (gestureOn) {
       await guide('gesture', true);
-      await startGesture(setLane);
+      await startGesture((x, y) => { setLane(laneFromHandX(x)); setRaceLane(laneFromHandY(y)); });
       $('gesture-btn').textContent = '🖐 Gesture Mode: On';
     } else stopGesture();
   } catch (e) {

@@ -46,42 +46,8 @@ h2 { margin: 4px 0 12px; }
 .boss-step { border-color: #e74c3c; }
 .arrow { font-size: 1.6rem; color: #ffd84a; }
 
-/* Race: tilted 3D track */
-#track { padding: 10px; border-radius: 16px; background: repeating-linear-gradient(90deg, #3e8e41 0 40px, #45a049 40px 80px);
-  transform: perspective(900px) rotateX(18deg); transform-origin: bottom; box-shadow: inset 0 0 0 4px #2b1a0e; }
-.lane-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.lane-row .btn { width: 120px; margin: 0; padding: 6px; font-size: .95rem; }
-.lane-row .btn.picked, .lane-row .btn.picked:disabled { background: #7CFC00; filter: none; opacity: 1; }
-.road { position: relative; flex: 1; height: 46px; background: linear-gradient(#666, #444); border-radius: 10px; }
-.road::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 3px dashed #fff8; }
-.road::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 18px; border-radius: 0 10px 10px 0;
-  background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 9px 9px; }
-.runner { position: absolute; top: 4px; font-size: 2rem; transition: left .05s linear; }
-.runner i { position: absolute; top: -12px; left: 100%; font-size: .8rem; font-style: normal; }
-.racing .runner { animation: hop .2s ease-in-out infinite alternate; }
-@keyframes hop { to { margin-top: -7px; } }
-.timing { position: relative; height: 24px; margin: 6px 0; background: #c0392b; border-radius: 12px; border: 3px solid #2b1a0e; }
-.zone { position: absolute; left: 40%; width: 20%; height: 100%; background: #2ecc71; }
-#marker { position: absolute; top: -6px; width: 6px; height: 30px; background: #fff; box-shadow: 0 0 8px #fff; }
-
-/* Roulette: circular wheel */
-#wheel { position: relative; width: 340px; height: 340px; margin: 10px auto; border-radius: 50%;
-  background: repeating-conic-gradient(#8b0000 0 22.5deg, #1a1a1a 0 45deg); border: 8px solid #f5c542;
-  box-shadow: 0 0 30px #000a, inset 0 0 30px #000; }
-.hub { position: absolute; inset: 120px; border-radius: 50%; background: #f5c542; display: grid; place-items: center;
-  font-size: 2.6rem; box-shadow: 0 0 12px #000; }
-.slot { position: absolute; left: 50%; top: 50%; width: 92px; margin: -22px 0 0 -46px; padding: 6px 2px;
-  font-size: .78rem; background: #2b1a0e; border: 2px solid #f5c542; border-radius: 10px;
-  transform: rotate(var(--a)) translateY(-122px) rotate(calc(-1 * var(--a))); transition: background .08s; }
-.slot.lit { background: #ffd84a; color: #4a2c10; text-shadow: none; box-shadow: 0 0 20px #ffd84a; }
-.slot.win { animation: flash .3s 4; background: #7CFC00; color: #234; }
-@keyframes flash { 50% { box-shadow: 0 0 30px #fff; } }
-
 /* Boss */
-.boss-face { display: inline-flex; align-items: center; gap: 10px; font-size: 4.5rem; }
-.boss-body { animation: bob 1.6s ease-in-out infinite; }
 #reels { min-width: 1.4em; background: #000; border: 4px solid #f5c542; border-radius: 14px; font-size: 3.2rem; padding: 4px; }
-.boss-face.hit { animation: shake .25s; }
 @keyframes shake { 25% { transform: translateX(-10px) rotate(-5deg); } 75% { transform: translateX(10px) rotate(5deg); } }
 .phase2 { box-shadow: 0 8px 0 #2b1a0e, 0 0 30px #ff9800; }
 .phase3 { box-shadow: 0 8px 0 #2b1a0e, 0 0 40px #f00; }
@@ -94,21 +60,10 @@ h2 { margin: 4px 0 12px; }
 .status { font-size: 1.3rem; color: #ffd84a; min-height: 1.5em; margin: 6px 0; }
 .strike { height: 10px; background: #0006; border-radius: 5px; overflow: hidden; }
 #strike-fill { height: 100%; width: 0; background: linear-gradient(90deg, #f00, #ffd84a); }
-#lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
-.lane { position: relative; height: 170px; background: #0004; border: 4px solid #4a2c10; border-radius: 14px; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: space-between; padding: 6px; transition: background .2s; }
-.lane:hover { background: #fff2; }
-.lane.weak { border-color: #ffd84a; }
-.lane.danger { background: #e74c3c99; animation: pulse .35s infinite alternate; }
 @keyframes pulse { to { background: #e74c3c44; } }
 .tags { display: flex; flex-direction: column; gap: 4px; align-items: center; }
 .tag { font-size: .85rem; border-radius: 8px; padding: 2px 8px; }
 .tag.red { background: #c0392b; } .tag.gold { background: #f5a623; color: #4a2c10; text-shadow: none; }
-.units { display: flex; justify-content: center; gap: 8px; }
-.unit { font-size: 1.8rem; animation: hop .4s ease-in-out infinite alternate; }
-.unit small { display: block; font-size: .75rem; background: #2980b9; border-radius: 6px; }
-.unit.ally small { background: #8e44ad; }
-.lane-name { font-size: .8rem; opacity: .7; }
 .combo { color: #ff9800; font-size: 1.3rem; min-height: 1.4em; margin: 4px 0; }
 .controls .btn { margin: 4px; }
 
@@ -162,9 +117,66 @@ body { background: linear-gradient(#0008, #000a), url(assets/arena.webp) center 
 .hero .hero-boss { height: 190px; animation-delay: .5s; }
 .vs { font-size: 2.4rem; color: #ff5b5b; align-self: center; animation: pop 1s infinite; }
 .lane-row .btn img { height: 22px; vertical-align: middle; margin-right: 4px; }
-.road { height: 60px; }
-.runner { top: -4px; }
-.runner img { height: 62px; filter: drop-shadow(0 4px 3px #0008); }
-img.boss-body { height: 170px; filter: drop-shadow(0 8px 8px #000a); }
-.unit img { height: 54px; margin: 0 -8px; filter: drop-shadow(0 3px 2px #0008); }
-.unit.ally img { filter: hue-rotate(250deg) drop-shadow(0 3px 2px #0008); }
+
+/* ---------- v4 ---------- */
+.mute { font-size: 1.2rem; background: #2b1a0e; border: 3px solid #f5c542; border-radius: 20px; cursor: pointer; }
+.pick img { height: 26px; vertical-align: middle; margin-right: 4px; }
+.lane-row .btn.picked { background: #7CFC00; }
+
+/* Race canvas */
+#road { width: 100%; max-width: 800px; border: 4px solid #2b1a0e; border-radius: 14px; display: block; margin: 8px auto; }
+
+/* Card Shark */
+.table { display: flex; justify-content: center; align-items: center; gap: 24px; padding: 18px; border-radius: 120px;
+  background: radial-gradient(#1f7a3a, #0f4d22); border: 8px solid #5a3412; box-shadow: inset 0 0 30px #000a; flex-wrap: wrap; }
+.hand { display: flex; gap: 14px; perspective: 600px; }
+.pcard { width: 100px; height: 140px; border-radius: 12px; background: #fff; color: #222; text-shadow: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 6px 12px #0008; border: 3px solid #ddd; }
+.pcard b { font-size: 2.4rem; } .pcard span { font-size: 2.2rem; }
+.pcard.redsuit { color: #d32f2f; }
+.pcard.back { background: repeating-linear-gradient(45deg, #b71c1c 0 8px, #d32f2f 8px 16px); color: #fff; font-size: 3rem; border-color: #fff; }
+.pcard.flip { animation: flipin .4s ease-out; }
+@keyframes flipin { from { transform: rotateY(90deg); } }
+.ladder { list-style: none; padding: 0; margin: 0; text-align: left; min-width: 200px; }
+.ladder li { background: #0006; margin: 4px 0; padding: 6px 10px; border-radius: 8px; border: 2px solid transparent; }
+.ladder li.got { background: #2ecc71; color: #123; text-shadow: none; }
+.ladder li.nextp { border-color: #ffd84a; animation: glow 1s infinite; }
+
+/* Boss: side-view fighting arena */
+.fight-top { display: flex; align-items: center; gap: 10px; }
+.fbar { flex: 1; text-align: left; }
+.fbar.right { text-align: right; }
+.fbar.right .fill { margin-left: auto; }
+.fname { font-size: 1.2rem; color: #ffd84a; letter-spacing: .05em; }
+.fname small { color: #fff; font-size: .75rem; }
+.round { font-size: 1.4rem; background: #000; border: 3px solid #f5c542; border-radius: 10px; padding: 4px 10px; }
+.arena { position: relative; height: 300px; margin-top: 8px; border-radius: 14px; overflow: hidden; border: 4px solid #2b1a0e;
+  background: linear-gradient(#0003, #000a), url(assets/arena.webp) center 70% / cover; }
+.arena.quake { animation: quake .4s; }
+@keyframes quake { 20% { transform: translate(-8px, 4px); } 40% { transform: translate(8px, -4px); } 60% { transform: translate(-6px, 2px); } 80% { transform: translate(4px, 0); } }
+#zones { position: absolute; left: 2%; right: 30%; bottom: 8px; height: 80px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fzone { position: relative; border-radius: 50%; background: #fff2; border: 3px dashed #fff6; cursor: pointer; display: flex;
+  flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding-top: 4px; transform: perspective(300px) rotateX(50deg); }
+.fzone .tag { transform: rotateX(-50deg) translateY(-30px); }
+.fzone.weak { border-color: #ffd84a; background: #ffd84a44; }
+.fzone.danger { background: #e74c3ccc; border-color: #f00; animation: pulse .35s infinite alternate; }
+@keyframes pulse { to { background: #e74c3c55; } }
+.zone-name { position: absolute; bottom: 4px; font-size: .75rem; opacity: .8; }
+.fighter { position: absolute; bottom: 30px; height: 150px; transition: left .18s ease-out; filter: drop-shadow(0 8px 6px #000a); z-index: 2; }
+.fighter.ally { filter: hue-rotate(250deg) drop-shadow(0 8px 6px #000a); height: 125px; z-index: 1; }
+.fighter.lunge { animation: lunge .25s; }
+@keyframes lunge { 50% { transform: translateX(60px) rotate(8deg); } }
+.fighter.ouch { animation: ouch .4s; }
+@keyframes ouch { 30% { transform: translateX(-30px) rotate(-12deg); filter: brightness(2) sepia(1) hue-rotate(-50deg); } }
+.fighter.dead { transform: rotate(-90deg) translateX(-40px); opacity: .6; transition: transform .6s; }
+.boss-spot { position: absolute; right: 1%; bottom: 10px; width: 32%; text-align: center; }
+#boss-img { width: 100%; filter: drop-shadow(0 10px 10px #000c); transform-origin: bottom; }
+#boss-img.windup { animation: windup .3s infinite alternate; filter: drop-shadow(0 0 18px #f00); }
+@keyframes windup { to { transform: scale(1.05) rotate(-3deg); } }
+#boss-img.slam { animation: slam .35s; }
+@keyframes slam { 40% { transform: translateX(-70px) scale(1.15); } }
+#boss-img.hit { animation: shake .25s; filter: brightness(1.8); }
+#boss-img.dead { transform: rotate(15deg) translateY(30px); opacity: .5; filter: grayscale(1); transition: all .8s; }
+.boss-spot #reels { position: absolute; top: -10px; right: 40%; font-size: 2rem; z-index: 3; }
+@media (max-width: 600px) { .arena { height: 220px; } .fighter { height: 100px; } .pcard { width: 70px; height: 100px; } }
+.fight .help-btn.corner { top: auto; bottom: 10px; }

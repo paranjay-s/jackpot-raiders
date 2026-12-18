@@ -11,6 +11,7 @@ Plain HTML/CSS/JS ES modules, no build, no framework. Pure math lives in js/rule
 ## Done ✅
 - v2 (17:45): tutorials (js/guides.js, ❓ buttons), 3D race w/ countdown/ranks/surges, circular roulette, clear boss UI (INCOMING/WEAK SPOT tags, strike timer, YOU/ALLY, click lanes, phases, combo, dodge chips), daily bonus, gesture zones+hand dot, online co-op (js/net.js, PeerJS; host runs boss, guest sends moves)
 - v3: original AI art in assets/ (ElevenLabs gpt-image-2.5, white bg removed with PIL): boss, soldier, 4 racers, arena bg. Picks: boss2 soldier1 turtle2 rabbit1 fox3 pig2 arena1
+- v4: race = canvas driving vs 3 bots (js/race.js; cones/coins/nitro, prize by place); roulette replaced by Card Shark higher/lower (js/cards.js); fighting-game-style side-view boss arena; Web Audio sfx+music (js/audio.js) + mute; gesture: hand x→boss zone, hand y→race lane
 - Headless test: solo raid + 2-browser co-op both pass, 0 errors
 - All screens + flow, save/load, cartoon UI
 - Gesture mode (hand x → lane), optional, with an error fallback
@@ -23,7 +24,7 @@ Plain HTML/CSS/JS ES modules, no build, no framework. Pure math lives in js/rule
 - [ ] Sounds, polish, PPT
 
 ## Not doing ❌
-Real money · real-time frame-sync multiplayer · base-building map · copied Clash of Clans art
+C#/Unity rewrite (no time, can't explain) · Three.js · Real money · real-time frame-sync multiplayer · base-building map · copied Clash of Clans art
 
 ## Failed / known issues
 - Headless Chromium full-raid test: passes, 0 console errors (17:10)

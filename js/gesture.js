@@ -5,7 +5,7 @@ const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 let running = false;
 
-export async function startGesture(onLane) {
+export async function startGesture(onHand) {
   const { FilesetResolver, HandLandmarker } = await import(`${CDN}/vision_bundle.mjs`); // loaded only when used
   const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
   const hands = await HandLandmarker.createFromOptions(files, {
@@ -22,7 +22,6 @@ export async function startGesture(onLane) {
   box.hidden = false;
   running = true;
 
-  let last = -1;
   (function loop() {
     if (!running) return;
     if (video.readyState >= 2) {
@@ -35,7 +34,7 @@ export async function startGesture(onLane) {
         dot.style.top = palm.y * 100 + '%';
         const l = laneFromHandX(palm.x);
         zones.forEach((z, i) => z.classList.toggle('on', i === l));
-        if (l !== last) { last = l; onLane(l); }
+        onHand(palm.x, palm.y);
       }
     }
     requestAnimationFrame(loop);

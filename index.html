@@ -14,6 +14,7 @@
     <span title="Shield: reduces boss damage">🛡️ <b id="shield"></b></span>
     <span title="Army health">❤️ <b id="maxhp"></b></span>
     <span title="Current raid level">🏴 Raid <b id="raid"></b></span>
+    <button id="mute" class="mute" title="Sound on/off">🔊</button>
   </header>
 
   <main>
@@ -23,8 +24,8 @@
       <p class="sub">Bet. Spin. Raid the Casino Boss.</p>
       <div class="hero"><img src="assets/soldier.webp" alt="Your troop"><span class="vs">VS</span><img class="hero-boss" src="assets/boss.webp" alt="Casino Boss"></div>
       <div class="map">
-        <div class="step">🏁<small>1. Race<br>win chips</small></div><span class="arrow">➜</span>
-        <div class="step">🎡<small>2. Roulette<br>upgrade army</small></div><span class="arrow">➜</span>
+        <div class="step">🏁<small>1. Race<br>beat the bots</small></div><span class="arrow">➜</span>
+        <div class="step">🃏<small>2. Card Shark<br>upgrade army</small></div><span class="arrow">➜</span>
         <div class="step boss-step">👹<small>3. Boss<br>dodge &amp; hit</small></div>
       </div>
       <p>Best raid cleared: <b id="best"></b></p>
@@ -32,43 +33,65 @@
       <button id="coop-btn" class="btn">🌐 Online Co-op</button>
       <button id="gesture-btn" class="btn">🖐 Gesture Mode: Off</button>
       <button class="btn help-btn" data-guide="base">❓ How to Play</button>
-      <p class="help">Keys: ← → / A D move · Space = boost / stop / attack</p>
+      <p class="help">Race: ↑ ↓ + Space · Cards: ↑ ↓ + Enter · Fight: ← → + Space</p>
       <button id="reset" class="btn small">Reset progress</button>
     </section>
 
-    <!-- RACE: bet on a racer, time your boost -->
+    <!-- RACE: drive against 3 bots -->
     <section id="race" class="screen panel" hidden>
       <button class="help-btn corner" data-guide="race">❓</button>
-      <h2>🏁 Pick a racer to bet <span id="bet"></span>🪙 — winner pays ×4</h2>
-      <div id="track"></div>
-      <p class="label">⚡ Press <b>SPACE / BOOST</b> when the white line is in the <b class="g">GREEN</b> (once per race)</p>
-      <div class="timing"><div class="zone"></div><div id="marker"></div></div>
-      <button id="boost" class="btn">⚡ BOOST</button>
+      <h2>🏁 Race the bots! ↑ ↓ switch lanes · SPACE = nitro</h2>
+      <div id="pick-row"></div>
+      <canvas id="road" width="800" height="340"></canvas>
+      <div class="controls">
+        <button id="up" class="btn">▲ Up</button>
+        <button id="nitro" class="btn">🔥 Nitro</button>
+        <button id="down" class="btn">▼ Down</button>
+      </div>
       <p id="race-msg" class="msg"></p>
-      <button id="race-next" class="btn big" hidden>Continue → Roulette</button>
+      <button id="race-next" class="btn big" hidden>Continue → Card Shark</button>
     </section>
 
-    <!-- ROULETTE: spend chips on army upgrades -->
-    <section id="roulette" class="screen panel" hidden>
-      <button class="help-btn corner" data-guide="roulette">❓</button>
-      <h2>🎡 Upgrade Roulette — press STOP on a good slot</h2>
-      <div id="wheel"><div class="hub">🎰</div></div>
-      <button id="spin" class="btn big">🎰 Spin (<span id="cost"></span>🪙)</button>
-      <button id="stop" class="btn big" hidden>✋ STOP (Space)</button>
-      <p id="spin-msg" class="msg"></p>
-      <button id="to-boss" class="btn">Fight the Boss →</button>
+    <!-- CARDS: Higher or Lower for army upgrades -->
+    <section id="cards" class="screen panel" hidden>
+      <button class="help-btn corner" data-guide="cards">❓</button>
+      <h2>🃏 Card Shark — Higher or Lower?</h2>
+      <div class="table">
+        <div class="hand"><div id="card-now" class="pcard back">?</div><div id="card-next" class="pcard back">?</div></div>
+        <ol id="ladder" class="ladder"></ol>
+      </div>
+      <button id="deal" class="btn big">🃏 Deal</button>
+      <div class="controls">
+        <button id="hi" class="btn">▲ Higher</button>
+        <button id="cash" class="btn">💰 Cash out (Enter)</button>
+        <button id="lo" class="btn">▼ Lower</button>
+      </div>
+      <p id="cards-msg" class="msg"></p>
+      <button id="cards-next" class="btn">Fight the Boss →</button>
     </section>
 
-    <!-- BOSS: dodge red lanes, hit the star lane -->
-    <section id="boss" class="screen panel" hidden>
+    <!-- BOSS: side-view fighting arena -->
+    <section id="boss" class="screen panel fight" hidden>
       <button class="help-btn corner" data-guide="boss">❓</button>
-      <h2>👹 Casino Boss — <span id="phase"></span></h2>
-      <div class="boss-face"><img class="boss-body" src="assets/boss.webp" alt="Casino Boss"><span id="reels">❔</span></div>
-      <div class="bar"><div id="boss-hp" class="fill red"></div><span id="boss-hp-text" class="bar-text"></span></div>
+      <div class="fight-top">
+        <div class="fbar">
+          <div class="fname">SIR CLANK <small>(YOU)</small></div>
+          <div class="bar"><div id="army-hp" class="fill green"></div><span id="army-hp-text" class="bar-text"></span></div>
+        </div>
+        <div id="phase" class="round"></div>
+        <div class="fbar right">
+          <div class="fname">JACKPOT GOLEM</div>
+          <div class="bar"><div id="boss-hp" class="fill red"></div><span id="boss-hp-text" class="bar-text"></span></div>
+        </div>
+      </div>
       <p id="boss-status" class="status"></p>
       <div class="strike"><div id="strike-fill"></div></div>
-      <div id="lanes"></div>
-      <div class="bar"><div id="army-hp" class="fill green"></div><span id="army-hp-text" class="bar-text"></span></div>
+      <div id="arena" class="arena">
+        <div id="zones"></div>
+        <img id="ally" class="fighter ally" src="assets/soldier.webp" alt="Ally" hidden>
+        <img id="fighter" class="fighter" src="assets/soldier.webp" alt="You">
+        <div class="boss-spot"><span id="reels">❔</span><img id="boss-img" src="assets/boss.webp" alt="Casino Boss"></div>
+      </div>
       <p id="combo" class="combo"></p>
       <div class="controls">
         <button id="left" class="btn">◀ Move</button>
