@@ -1,7 +1,7 @@
 // Entry point: team setup screen → match → winner screen.
 import { $, show, guide } from './ui.js';
 import { MIN_TEAM, MAX_TEAM, validateTeams } from './rules.js';
-import { startMatch } from './game.js';
+import { startMatch, padKey, padThrow } from './game.js';
 import { sfx, play, toggleMute } from './audio.js';
 import { net, hostRoom, joinRoom, send, leave } from './net.js';
 
@@ -162,6 +162,15 @@ function startOnline() {
   guide('howto').then(() => startMatch(onlineTeams, target, showWinner, 'host'));
 }
 document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => guide(b.dataset.guide, true); });
+// On-screen controls: on by default on touch screens; the 🎮 button toggles them anywhere.
+$('pad').hidden = !matchMedia('(pointer: coarse)').matches;
+$('pad-toggle').onclick = () => { $('pad').hidden = !$('pad').hidden; };
+$('pad').querySelectorAll('[data-key]').forEach(b => {
+  const k = b.dataset.key;
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); padKey(k, true); };
+  b.onpointerup = b.onpointercancel = () => padKey(k, false);
+});
+$('pad-throw').onclick = padThrow;
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 
 renderSetup();

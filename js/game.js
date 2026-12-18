@@ -5,7 +5,7 @@ import { $, show, banner } from './ui.js';
 import { sfx, play } from './audio.js';
 import { net, send, connectedIds } from './net.js';
 import * as view from './view3d.js';
-import { STONES, REBUILD_SECONDS, MEMES, STONE_H, PILE, THROW_POS, DEF_START, RUN_SPEED, DEF_SPEED, JUMP_SPEED,
+import { STONES, REBUILD_SECONDS, MEMES, STONE_H, PILE, THROW_POS, DEF_START, DEF_SPOTS, RUN_SPEED, DEF_SPEED, JUMP_SPEED,
   canPick, stepBall, lobVelocity, aimVelocity, hitsPile, hitsPlayer, flatDist, clampToField, nextAlive } from './rules.js';
 
 let g = null; // the current match
@@ -277,8 +277,26 @@ function viewState() {
     attacker: runner ? { team: at, x: runner.x, y: runner.y, z: runner.z, name: a.players[runner.who] }
       : g.phase === 'aim' ? { team: at, ...THROW_POS, y: 0, name: a.players[thrower()] } : null,
     defender: { team: 1 - at, x: g.def.x, y: 0, z: g.def.z, name: d.players[defender()] },
-    follow: meRole,
+    crowd: crowd(), follow: meRole,
   };
+}
+
+// Everyone not currently playing still stands on the field: attackers wait behind the throw line
+// (OUT players sit), defenders spread around the field.
+function crowd() {
+  const list = [];
+  const activeAtt = g.runner ? g.runner.who : g.phase === 'aim' ? thrower() : -1;
+  attackTeam().players.forEach((name, j) => {
+    if (j === activeAtt) return;
+    const out = g.phase === 'rebuild' && g.outs.has(j);
+    list.push({ team: g.attack, name: name + (out ? ' ❌' : ''), x: THROW_POS.x - 1.8 - (out ? 1.2 : 0), y: 0, z: -3 + j * 1.5, anim: out ? 'Sitting' : 'Idle' });
+  });
+  let k = 0;
+  defendTeam().players.forEach((name, j) => {
+    if (j === defender()) return;
+    list.push({ team: 1 - g.attack, name, ...DEF_SPOTS[k++ % DEF_SPOTS.length], y: 0, anim: 'Idle' });
+  });
+  return list;
 }
 
 // ---------- HUD (HTML around the 3D view) ----------
@@ -289,7 +307,7 @@ function timer(now) {
   const left = Math.max(0, (g.rebuildEnd - now) / 1000);
   $('timer-fill').style.width = left / REBUILD_SECONDS * 100 + '%';
   $('timer-fill').classList.toggle('low', left < 10);
-  $('timer-text').textContent = `🧱 Rebuild: ${g.stacked}/${STONES} stones · ${Math.ceil(left)}s`;
+  $('timer-text').textContent = `🧱 ${g.stacked}/${STONES} · next: stone #${g.stacked + 1} · ${Math.ceil(left)}s`;
   if (Math.floor(now / 500) !== g.lastHud) { g.lastHud = Math.floor(now / 500); hud(); }
 }
 
@@ -314,6 +332,17 @@ function hud() {
     : `🧱 <b>${esc(a[g.runner.who])}</b>${you(runnerId())}: ${local ? 'W A S D' : 'WASD / arrows'} to run, Space jump, stack biggest first! &nbsp;
        🔵 <b>${esc(defendTeam().players[defender()])}</b>${you(defenderId())}: ${local ? 'ARROWS' : 'keys'} to move, CLICK the ground to throw!`;
   $('caption').textContent = g.caption;
+}
+
+// ---------- On-screen controls (phones, or the 🎮 button on desktop) ----------
+// Direction buttons act like the W A S D keys. The 🎯 button throws at the runner if you're the defender.
+export function padKey(key, down) {
+  if (!g || g.myKeys[key] === down) return;
+  g.myKeys[key] = down;
+  if (g.phase === 'rebuild') act({ kind: 'keys', keys: { ...g.myKeys } });
+}
+export function padThrow() {
+  if (g?.phase === 'rebuild' && g.runner && isMe(defenderId())) act({ kind: 'def', x: g.runner.x, z: g.runner.z });
 }
 
 export const matchState = () => g; // read-only peek, used by the browser test

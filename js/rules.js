@@ -6,9 +6,11 @@ export const GRAVITY = 9.8;
 export const STONE_H = 0.15;
 export const stoneRadius = i => 0.45 - i * 0.05;   // stone 0 = biggest (bottom)
 export const PILE = { x: 0, z: 0 };
-export const THROW_POS = { x: -7, z: 0 };          // attackers throw from here
-export const DEF_START = { x: 5, z: -2 };
-export const FIELD = { x: 9, z: 5.5 };             // players stay inside ±x, ±z
+export const THROW_POS = { x: -9, z: 0 };          // attackers throw from here
+export const DEF_START = { x: 6, z: -2 };
+export const FIELD = { x: 12, z: 7 };              // players stay inside ±x, ±z (room for 5 vs 5)
+// Where waiting defenders stand around the field.
+export const DEF_SPOTS = [{ x: 4, z: -5.5 }, { x: 9, z: -4.5 }, { x: 4, z: 5.5 }, { x: 9, z: 4.5 }, { x: 11, z: 0 }];
 export const RUN_SPEED = 4.5, DEF_SPEED = 3.6, JUMP_SPEED = 5;
 
 export const MEMES = {
@@ -52,8 +54,8 @@ export const lobVelocity = (a, b, t) => ({
 
 // Slingshot: drag on screen (pixels). Pull DOWN = power forward (+x), sideways = aim left/right.
 export function aimVelocity(dx, dy) {
-  const pull = Math.max(0, Math.min(260, dy));
-  return { vx: pull * 0.055, vy: pull * 0.012, vz: Math.max(-4, Math.min(4, -dx * 0.03)) };
+  const pull = Math.max(0, Math.min(300, dy));
+  return { vx: pull * 0.06, vy: pull * 0.016, vz: Math.max(-4, Math.min(4, -dx * 0.03)) };
 }
 
 export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

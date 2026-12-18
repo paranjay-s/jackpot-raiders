@@ -110,3 +110,45 @@ h1 span { color: #fff; font-size: .62em; text-shadow: 3px 3px 0 var(--teal); }
 #timer-fill { height: 100%; background: #ffeb3b; transition: width .2s linear; }
 #timer-fill.low { background: #f44336; }
 #timer-text { position: absolute; inset: 0; line-height: 26px; font-weight: 800; color: #000; text-shadow: 0 0 4px #fff; }
+
+/* On-screen controls */
+#pad { position: absolute; inset: auto 0 10px 0; display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 0 12px; pointer-events: none; }
+#pad[hidden] { display: none; }
+#pad button { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; border: 3px solid #fff8;
+  background: #000a; color: #fff; font: 800 1.4rem 'Baloo 2'; border-radius: 50%; width: 58px; height: 58px; cursor: pointer; }
+#pad button:active { background: var(--saffron); color: var(--ink); }
+#pad small { display: block; font-size: .55rem; line-height: 1; }
+.dpad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); gap: 2px; opacity: .9; }
+.dpad [data-key="w"] { grid-area: 1 / 2; } .dpad [data-key="a"] { grid-area: 2 / 1; }
+.dpad [data-key="d"] { grid-area: 2 / 3; } .dpad [data-key="s"] { grid-area: 3 / 2; }
+.acts { display: flex; gap: 12px; align-items: flex-end; }
+#pad .throw { width: 76px; height: 76px; background: #c2185bcc; }
+
+/* Phones / small screens */
+@media (max-width: 760px) {
+  .screen { padding: 8px 6px 24px; }
+  .hero-pile { height: 110px; }
+  .team { width: 100%; }
+  .avatar { height: 70px; margin-top: -40px; }
+  .scoreboard { gap: 6px; }
+  .side { padding: 6px; }
+  .side b { font-size: .95rem; }
+  .role { display: block; margin: 2px 0; }
+  .score { font-size: 1.5rem; padding: 2px 8px; }
+  .turn { font-size: .85rem; }
+  .caption { font-size: 1rem; }
+  #field { border-width: 3px; border-radius: 12px; }
+  #timer { width: 88%; top: 6px; height: 24px; }
+  #timer-text { line-height: 20px; font-size: .8rem; }
+  #pad button { width: 46px; height: 46px; font-size: 1.1rem; }
+  .dpad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  #pad .throw { width: 60px; height: 60px; }
+  .room-code { font-size: 1.8rem; }
+  .mute { top: auto; bottom: 10px; right: 10px; width: 40px; height: 40px; font-size: 1.1rem; }
+}
+/* Phone held sideways: give the 3D field the whole height */
+@media (max-height: 500px) and (orientation: landscape) {
+  .scoreboard ul, .caption, #game .btn.ghost { display: none; }
+  #field { max-height: 78vh; width: auto; max-width: 100%; }
+}

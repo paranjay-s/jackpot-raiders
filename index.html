@@ -86,9 +86,23 @@
     <div class="stage">
       <canvas id="field"></canvas>
       <div id="timer" hidden><div id="timer-fill"></div><span id="timer-text"></span></div>
+      <!-- On-screen controls: shown on phones, or with the 🎮 button -->
+      <div id="pad" hidden>
+        <div class="dpad">
+          <button data-key="w" aria-label="Up">▲</button>
+          <button data-key="a" aria-label="Left">◀</button>
+          <button data-key="d" aria-label="Right">▶</button>
+          <button data-key="s" aria-label="Down">▼</button>
+        </div>
+        <div class="acts">
+          <button data-key=" " class="jump">⤒<small>JUMP</small></button>
+          <button id="pad-throw" class="throw">🎯<small>THROW</small></button>
+        </div>
+      </div>
     </div>
     <p id="caption" class="caption"></p>
     <button class="btn ghost" data-guide="howto">❓ Rules</button>
+    <button id="pad-toggle" class="btn ghost">🎮 Touch controls</button>
     <button id="quit" class="btn ghost">✕ Quit</button>
   </section>
 

@@ -59,7 +59,7 @@ export function init(canvas) {
     add(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.4 * s, 8), 0x6d4c41, x, 1.2 * s, z);
     add(new THREE.SphereGeometry(1.6 * s, 12, 10), 0x558b2f, x, 3.2 * s, z);
   };
-  [[-12, -6], [12, -7], [-13, 5], [13, 6], [-4, -9], [6, -9.5], [0, 9], [-8, 9], [9, 9]].forEach(([x, z], i) => tree(x, z, 0.9 + (i % 3) * 0.2));
+  [[-15.5, -6], [15.5, -7], [-15.5, 5], [15.5, 6], [-4, -10], [6, -10.5], [0, 10], [-8, 10], [9, 10]].forEach(([x, z], i) => tree(x, z, 0.9 + (i % 3) * 0.2));
   add(new THREE.BoxGeometry(2.5, 2.5, 2.5), 0xfff3e0, 16, 1.25, -12);
   add(new THREE.ConeGeometry(1.4, 3.5, 8), 0xff7043, 16, 4.2, -12);
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 50), new THREE.MeshBasicMaterial({ map: tex('assets/field.webp'), fog: false }));
@@ -77,11 +77,14 @@ export function init(canvas) {
   w = { renderer, scene, camera, stones, ball, target, dots, ground, ray: new THREE.Raycaster(), players: {}, camPos: new THREE.Vector3(-12, 5, 9), camLook: new THREE.Vector3() };
   w.players.attacker = makePlayer();
   w.players.defender = makePlayer();
+  w.crowd = [];
+  // Number tags 1–7 on the stones, so everyone knows the order (1 = biggest, goes first)
+  w.stoneTags = w.stones.map((_, i) => { const t = textSprite(String(i + 1), '#ffeb3b'); t.scale.set(2.4, 0.6, 1); scene.add(t); return t; });
 
   // Animated robot character (free CC0 model by Quaternius). Until it loads, players are capsules.
   new GLTFLoader().load('assets/models/robot.glb', gltf => {
     w.gltf = gltf;
-    Object.values(w.players).forEach(p => { p.team = -1; }); // rebuild with the model on next frame
+    [...Object.values(w.players), ...w.crowd].forEach(p => { p.team = -1; }); // rebuild with the model on next frame
   }, undefined, () => {});
 }
 
@@ -136,23 +139,29 @@ export function action(role, name) {
   if (p) play(p, name, true);
 }
 
+// A flat text tag that always faces the camera (names, stone numbers).
+function textSprite(text, color = '#fff') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.font = 'bold 34px "Baloo 2", sans-serif';
+  const tw = Math.max(48, x.measureText(text).width + 24);
+  x.fillStyle = '#000b';
+  x.beginPath(); x.roundRect(128 - tw / 2, 8, tw, 48, 14); x.fill();
+  x.fillStyle = color; x.textAlign = 'center'; x.fillText(text, 128, 44);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+  s.scale.set(1.6, 0.4, 1);
+  return s;
+}
+
 // Name tag above a player's head.
 function setLabel(p, text) {
   if (p.labelText === text) return;
   p.labelText = text;
   if (p.label) p.root.remove(p.label);
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
-  const x = c.getContext('2d');
-  x.font = 'bold 34px "Baloo 2", sans-serif';
-  const tw = x.measureText(text).width + 24;
-  x.fillStyle = '#000a';
-  x.beginPath(); x.roundRect(128 - tw / 2, 8, tw, 48, 14); x.fill();
-  x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(text, 128, 44);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  p.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
-  p.label.scale.set(1.6, 0.4, 1);
+  p.label = textSprite(text);
   p.label.position.y = 2.1;
   p.root.add(p.label);
 }
@@ -167,7 +176,7 @@ function placePlayer(p, s, dt, faceTo) {
   if (moved > 0.002) p.root.rotation.y = Math.atan2(s.x - p.last.x, s.z - p.last.z); // face where we walk
   else if (faceTo) p.root.rotation.y = Math.atan2(faceTo.x - s.x, faceTo.z - s.z);
   p.last.set(s.x, s.y, s.z);
-  if (!(p.onceUntil > performance.now())) play(p, s.y > 0.05 ? 'Jump' : moved / dt > 0.5 ? 'Running' : 'Idle');
+  if (!(p.onceUntil > performance.now())) play(p, s.anim || (s.y > 0.05 ? 'Jump' : moved / dt > 0.5 ? 'Running' : 'Idle'));
   p.mixer?.update(dt);
 }
 
@@ -192,7 +201,17 @@ export function render(v, dt) {
     m.visible = false;
   });
 
+  w.stoneTags.forEach((t, i) => {
+    const m = w.stones[i];
+    t.visible = m.visible && i >= v.stacked;
+    t.position.set(m.position.x, m.position.y + 0.45, m.position.z);
+    t.material.opacity = v.glow === i ? 1 : 0.55;
+  });
+
   placePlayer(w.players.attacker, v.attacker, dt, PILE);
+  // Waiting / out players (a pool of robots, reused)
+  v.crowd.forEach((s, k) => { w.crowd[k] ??= makePlayer(); placePlayer(w.crowd[k], s, dt, PILE); });
+  w.crowd.slice(v.crowd.length).forEach(p => { p.root.visible = false; });
   placePlayer(w.players.defender, v.defender, dt, v.attacker || PILE);
 
   w.ball.visible = !!v.ball;
@@ -212,7 +231,7 @@ export function render(v, dt) {
     const a = v.attacker || PILE, d = v.defender;
     const c = me ? { x: me.x, z: me.z } : { x: (a.x + d.x) / 2, z: (a.z + d.z) / 2 };
     const spread = me ? 0 : Math.hypot(a.x - d.x, a.z - d.z);
-    pos = new THREE.Vector3(c.x, 6 + spread * 0.35, c.z + 8 + spread * 0.45);
+    pos = new THREE.Vector3(c.x, 7 + spread * 0.4, c.z + 9 + spread * 0.5);
     look = new THREE.Vector3(c.x, 0.5, c.z);
   }
   w.camPos.lerp(pos, Math.min(1, dt * 4));
