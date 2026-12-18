@@ -9,40 +9,50 @@
 </head>
 <body>
   <header class="hud">
-    <span>🪙 <b id="chips"></b></span>
-    <span>⚔️ <b id="atk"></b></span>
-    <span>🛡️ <b id="shield"></b></span>
-    <span>❤️ <b id="maxhp"></b></span>
-    <span>🏴 Raid <b id="raid"></b></span>
+    <span title="Chips (money)">🪙 <b id="chips"></b></span>
+    <span title="Attack">⚔️ <b id="atk"></b></span>
+    <span title="Shield: reduces boss damage">🛡️ <b id="shield"></b></span>
+    <span title="Army health">❤️ <b id="maxhp"></b></span>
+    <span title="Current raid level">🏴 Raid <b id="raid"></b></span>
   </header>
 
   <main>
     <!-- BASE: home screen -->
     <section id="base" class="screen panel">
       <h1>🎰 Jackpot Raiders</h1>
-      <p>Beat the Casino Boss with luck, reflexes and strategy.</p>
+      <p class="sub">Bet. Spin. Raid the Casino Boss.</p>
+      <div class="map">
+        <div class="step">🏁<small>1. Race<br>win chips</small></div><span class="arrow">➜</span>
+        <div class="step">🎡<small>2. Roulette<br>upgrade army</small></div><span class="arrow">➜</span>
+        <div class="step boss-step">👹<small>3. Boss<br>dodge &amp; hit</small></div>
+      </div>
       <p>Best raid cleared: <b id="best"></b></p>
-      <button id="play" class="btn big">▶ Start Raid</button>
+      <button id="play" class="btn big">▶ Start Raid</button><br>
+      <button id="coop-btn" class="btn">🌐 Online Co-op</button>
       <button id="gesture-btn" class="btn">🖐 Gesture Mode: Off</button>
+      <button class="btn help-btn" data-guide="base">❓ How to Play</button>
+      <p class="help">Keys: ← → / A D move · Space = boost / stop / attack</p>
       <button id="reset" class="btn small">Reset progress</button>
-      <p class="help">← → or A / D move troops · Space = boost / stop / attack</p>
     </section>
 
     <!-- RACE: bet on a racer, time your boost -->
     <section id="race" class="screen panel" hidden>
-      <h2>🏁 Pick your racer — bet <span id="bet"></span>🪙, win ×4</h2>
+      <button class="help-btn corner" data-guide="race">❓</button>
+      <h2>🏁 Pick a racer to bet <span id="bet"></span>🪙 — winner pays ×4</h2>
       <div id="track"></div>
+      <p class="label">⚡ Press <b>SPACE / BOOST</b> when the white line is in the <b class="g">GREEN</b> (once per race)</p>
       <div class="timing"><div class="zone"></div><div id="marker"></div></div>
-      <button id="boost" class="btn">⚡ BOOST (Space) — hit the green</button>
+      <button id="boost" class="btn">⚡ BOOST</button>
       <p id="race-msg" class="msg"></p>
-      <button id="race-next" class="btn" hidden>Continue → Roulette</button>
+      <button id="race-next" class="btn big" hidden>Continue → Roulette</button>
     </section>
 
     <!-- ROULETTE: spend chips on army upgrades -->
     <section id="roulette" class="screen panel" hidden>
-      <h2>🎡 Upgrade Roulette</h2>
-      <div id="wheel"></div>
-      <button id="spin" class="btn">🎰 Spin (<span id="cost"></span>🪙)</button>
+      <button class="help-btn corner" data-guide="roulette">❓</button>
+      <h2>🎡 Upgrade Roulette — press STOP on a good slot</h2>
+      <div id="wheel"><div class="hub">🎰</div></div>
+      <button id="spin" class="btn big">🎰 Spin (<span id="cost"></span>🪙)</button>
       <button id="stop" class="btn big" hidden>✋ STOP (Space)</button>
       <p id="spin-msg" class="msg"></p>
       <button id="to-boss" class="btn">Fight the Boss →</button>
@@ -50,22 +60,54 @@
 
     <!-- BOSS: dodge red lanes, hit the star lane -->
     <section id="boss" class="screen panel" hidden>
+      <button class="help-btn corner" data-guide="boss">❓</button>
       <h2>👹 Casino Boss — <span id="phase"></span></h2>
-      <div class="boss-face">🎰 <span id="reels">❔</span></div>
-      <div class="bar"><div id="boss-hp" class="fill red"></div></div>
+      <div class="boss-face"><span class="boss-body">🎰</span><span id="reels">❔</span></div>
+      <div class="bar"><div id="boss-hp" class="fill red"></div><span id="boss-hp-text" class="bar-text"></span></div>
+      <p id="boss-status" class="status"></p>
+      <div class="strike"><div id="strike-fill"></div></div>
       <div id="lanes"></div>
-      <div class="bar"><div id="army-hp" class="fill green"></div></div>
+      <div class="bar"><div id="army-hp" class="fill green"></div><span id="army-hp-text" class="bar-text"></span></div>
+      <p id="combo" class="combo"></p>
       <div class="controls">
-        <button id="left" class="btn">◀</button>
-        <button id="attack" class="btn big">⚔️ Attack</button>
-        <button id="right" class="btn">▶</button>
+        <button id="left" class="btn">◀ Move</button>
+        <button id="attack" class="btn big">⚔️ Attack (Space)</button>
+        <button id="right" class="btn">Move ▶</button>
       </div>
       <p id="boss-msg" class="msg"></p>
-      <button id="boss-next" class="btn" hidden>Back to Base</button>
+      <button id="boss-next" class="btn big" hidden>Back to Base</button>
+    </section>
+
+    <!-- CO-OP: host or join a room -->
+    <section id="coop" class="screen panel" hidden>
+      <button class="help-btn corner" data-guide="coop">❓</button>
+      <h2>🌐 Online Co-op — beat a stronger boss together</h2>
+      <button id="host" class="btn big">🏠 Host a room</button>
+      <p class="or">— or —</p>
+      <input id="code" maxlength="4" placeholder="CODE" autocomplete="off">
+      <button id="join" class="btn">🔗 Join</button>
+      <p id="coop-msg" class="msg"></p>
+      <button id="coop-back" class="btn small">← Back</button>
     </section>
   </main>
 
-  <video id="cam" autoplay playsinline muted hidden></video>
+  <!-- Tutorial card (shown the first time you open each screen) -->
+  <div id="guide" class="overlay" hidden>
+    <div class="card">
+      <h2 id="guide-title"></h2>
+      <ol id="guide-body"></ol>
+      <button id="guide-ok" class="btn big">Got it! ▶</button>
+    </div>
+  </div>
+
+  <!-- Webcam preview with the 3 lane zones -->
+  <div id="cam-box" hidden>
+    <video id="cam" autoplay playsinline muted></video>
+    <div class="zones"><div class="zone-cell">LEFT</div><div class="zone-cell">MIDDLE</div><div class="zone-cell">RIGHT</div></div>
+    <div id="hand-dot"></div>
+    <p id="cam-msg">Show your palm ✋</p>
+  </div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -13,9 +13,13 @@ export async function startGesture(onLane) {
   });
 
   const video = document.getElementById('cam');
+  const box = document.getElementById('cam-box');
+  const dot = document.getElementById('hand-dot');
+  const msg = document.getElementById('cam-msg');
+  const zones = document.querySelectorAll('.zone-cell');
   video.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
   await video.play();
-  video.hidden = false;
+  box.hidden = false;
   running = true;
 
   let last = -1;
@@ -23,8 +27,14 @@ export async function startGesture(onLane) {
     if (!running) return;
     if (video.readyState >= 2) {
       const hand = hands.detectForVideo(video, performance.now()).landmarks[0];
+      dot.hidden = !hand;
+      msg.textContent = hand ? '' : 'Show your palm ✋';
       if (hand) {
-        const l = laneFromHandX(hand[9].x); // point 9 = middle of the palm
+        const palm = hand[9]; // point 9 = middle of the palm
+        dot.style.left = (1 - palm.x) * 100 + '%'; // preview is mirrored, so flip x
+        dot.style.top = palm.y * 100 + '%';
+        const l = laneFromHandX(palm.x);
+        zones.forEach((z, i) => z.classList.toggle('on', i === l));
         if (l !== last) { last = l; onLane(l); }
       }
     }
@@ -37,5 +47,5 @@ export function stopGesture() {
   const video = document.getElementById('cam');
   video.srcObject?.getTracks().forEach(t => t.stop());
   video.srcObject = null;
-  video.hidden = true;
+  document.getElementById('cam-box').hidden = true;
 }

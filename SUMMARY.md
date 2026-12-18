@@ -6,7 +6,11 @@ Jackpot Raiders. A raid is Race (bet + timing boost) → Roulette (stop-timing u
 ## Stack / rules
 Plain HTML/CSS/JS ES modules, no build, no framework. Pure math lives in js/rules.js and is tested by test.js. Each screen file exports start<Screen>(next). Keep it simple so it's easy to explain.
 
+## Deadline: 18 Dec 10:00 PM IST. Live: https://jackpot-raiders.vercel.app · Repo: github.com/paranjay-s/jackpot-raiders (push = auto deploy)
+
 ## Done ✅
+- v2 (17:45): tutorials (js/guides.js, ❓ buttons), 3D race w/ countdown/ranks/surges, circular roulette, clear boss UI (INCOMING/WEAK SPOT tags, strike timer, YOU/ALLY, click lanes, phases, combo, dodge chips), daily bonus, gesture zones+hand dot, online co-op (js/net.js, PeerJS; host runs boss, guest sends moves)
+- Headless test: solo raid + 2-browser co-op both pass, 0 errors
 - All screens + flow, save/load, cartoon UI
 - Gesture mode (hand x → lane), optional, with an error fallback
 - test.js passes (node test.js)
@@ -14,8 +18,7 @@ Plain HTML/CSS/JS ES modules, no build, no framework. Pure math lives in js/rule
 ## To do ⏳
 - [ ] Play-test in a browser + balance numbers (boss HP, damage)
 - [ ] Test gesture mode on the demo laptop / lighting
-- [ ] Push to GitHub, deploy to Vercel
-- [ ] Online 2-player co-op via PeerJS room code (step 2)
+- [ ] Real Safari + real webcam + co-op across two devices/networks
 - [ ] Sounds, polish, PPT
 
 ## Not doing ❌

@@ -28,6 +28,11 @@ export const bossDamage = (phase, shield, symbol) => Math.max(5, 10 * phase - sh
 export const warnMs = phase => 1700 - phase * 300; // boss gets faster each phase
 export const attackDamage = (attack, onWeakSpot) => attack * (onWeakSpot ? 2 : 1);
 export const raidReward = raid => 50 + raid * 25;
+export const DODGE_BONUS = 2;
+export const DAILY_BONUS = 50;
+export const COOP_HP_MULT = 1.8; // co-op boss is tougher: two armies attack it
+// Each weak-spot hit in a row adds +10% damage, up to ×2.
+export const comboMult = combo => 1 + Math.min(combo, 10) * 0.1;
 
 export function bossTargets(symbol, rnd = Math.random) {
   const first = Math.floor(rnd() * 3);

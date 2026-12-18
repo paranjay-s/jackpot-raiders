@@ -1,6 +1,6 @@
 // Checks the pure game rules. Run: node test.js
 import assert from 'node:assert';
-import { payout, bossPhase, bossDamage, bossTargets, laneFromHandX, attackDamage, PRIZES } from './js/rules.js';
+import { comboMult, payout, bossPhase, bossDamage, bossTargets, laneFromHandX, attackDamage, PRIZES } from './js/rules.js';
 
 assert.equal(payout(20, true), 80);
 assert.equal(payout(20, false), 0);
@@ -14,4 +14,6 @@ assert.equal(attackDamage(10, true), 20);
 const s = { chips: 0, army: { attack: 10, shield: 0, maxHp: 100 } };
 PRIZES.forEach(p => p.apply(s));
 assert.equal(s.army.attack, 30);
+assert.equal(comboMult(0), 1);
+assert.equal(comboMult(50), 2); // capped
 console.log('All rule checks passed ✅');
