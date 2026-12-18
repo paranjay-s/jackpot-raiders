@@ -10,13 +10,13 @@ import { STONES, REBUILD_SECONDS, MEMES, STONE_H, PILE, THROW_POS, DEF_START, DE
 
 let g = null; // the current match
 
-// mode: 'local' (one laptop), 'host' (runs the game, sends state) or 'guest' (sends inputs, draws state).
-// Each team has players (names) and ids (who controls them online; 'local' for one-laptop play).
-export function startMatch(teams, target, onEnd, mode = 'local') {
+// mode: 'host' (runs the game, sends state) or 'guest' (sends inputs, draws state).
+// Each team has players (names) and ids (the peer id of the device that controls each player).
+export function startMatch(teams, target, onEnd, mode) {
   g = {
     mode, target, onEnd, myKeys: {}, lastSync: 0,
     teams: teams.map(t => ({ name: t.name, players: t.players, ids: t.ids, score: 0, turn: 0, defTurn: 0 })),
-    attack: 0, phase: 'aim', thrown: 0, ball: null, drag: null, stacked: STONES, loose: [],
+    attack: 0, phase: 'aim', thrown: 0, ball: null, drag: null, charge: null, aimSide: 0, stacked: STONES, loose: [],
     runner: null, def: { ...DEF_START, y: 0 }, runKeys: {}, defKeys: {},
     outs: new Set(), defCooldown: 0, rebuildEnd: 0, caption: '', over: false,
   };
@@ -49,7 +49,7 @@ const throwerId = () => attackTeam().ids[thrower()];
 const runnerId = () => g.runner && attackTeam().ids[g.runner.who];
 const defenderId = () => defendTeam().ids[defender()];
 // I control a role if it's my id, or I'm the host standing in for someone who left, or it's one-laptop play.
-const isMe = id => g.mode === 'local' || id === net.myId || (g.mode === 'host' && id !== 'host' && !connectedIds().includes(id));
+const isMe = id => id === net.myId || (g.mode === 'host' && id !== 'host' && !connectedIds().includes(id));
 
 // Sound + banner here, and on every guest's screen when hosting.
 function fx(sound, text) {
@@ -91,9 +91,7 @@ function bindInputs() {
     const k = e.key.toLowerCase();
     if (!(k in RUN_KEYS || k in DEF_KEYS) || e.target.tagName === 'INPUT') return;
     e.preventDefault();
-    if (g.myKeys[k] === down) return;
-    g.myKeys[k] = down;
-    if (g.phase === 'rebuild') act({ kind: 'keys', keys: { ...g.myKeys } });
+    if (!e.repeat) padKey(k, down);
   };
   onkeydown = e => g && setKey(e, true);
   onkeyup = e => g && setKey(e, false);
@@ -106,15 +104,15 @@ function dirs(keys, ...maps) {
   return d;
 }
 
-// A player action. Guests send it to the host; the host (or local play) applies it.
+// A player action. Guests send it to the host; the host applies it.
 function act(a) {
   if (g.mode === 'guest') send({ t: 'input', a });
   else applyInput(a, net.myId);
 }
 
-// Runs on the host / local game. Checks the sender really controls that role (guests can't cheat).
+// Runs on the host. Checks the sender really controls that role (guests can't cheat).
 function applyInput(a, from) {
-  const ok = id => g.mode === 'local' || from === id || (from === 'host' && isMe(id));
+  const ok = id => from === id || (from === 'host' && isMe(id));
   if (a.kind === 'throw' && g.phase === 'aim' && !g.ball && ok(throwerId())) {
     g.ball = { x: THROW_POS.x + 0.4, y: 1.2, z: THROW_POS.z, ...aimVelocity(+a.dx || 0, +a.dy || 0), from: 'attack' };
     view.action('attacker', 'Punch');
@@ -122,9 +120,8 @@ function applyInput(a, from) {
   }
   if (a.kind === 'def' && g.phase === 'rebuild' && ok(defenderId())) defenderThrow(+a.x || 0, +a.z || 0);
   if (a.kind === 'keys' && g.phase === 'rebuild') {
-    const local = g.mode === 'local';
-    if (ok(runnerId())) g.runKeys = dirs(a.keys, RUN_KEYS, ...(local ? [] : [DEF_KEYS]));
-    if (ok(defenderId())) g.defKeys = dirs(a.keys, DEF_KEYS, ...(local ? [] : [RUN_KEYS]));
+    if (ok(runnerId())) g.runKeys = dirs(a.keys, RUN_KEYS, DEF_KEYS);
+    if (ok(defenderId())) g.defKeys = dirs(a.keys, DEF_KEYS, RUN_KEYS);
   }
 }
 
@@ -267,11 +264,15 @@ function viewState() {
   const at = g.attack, a = attackTeam(), d = defendTeam();
   const runner = g.runner;
   let aim = [];
-  if (g.drag) { // dotted path of where the ball would fly if released now
-    const p = { x: THROW_POS.x + 0.4, y: 1.2, z: THROW_POS.z, ...aimVelocity(g.drag.dx, g.drag.dy) };
+  const myThrow = g.phase === 'aim' && !g.ball && isMe(throwerId());
+  const pull = g.drag || (myThrow && chargeDrag());
+  $('power').hidden = !myThrow;
+  if (myThrow) $('power-fill').style.width = (g.charge != null ? pull.power * 100 : 0) + '%';
+  if (pull) { // dotted path of where the ball would fly if released now
+    const p = { x: THROW_POS.x + 0.4, y: 1.2, z: THROW_POS.z, ...aimVelocity(pull.dx, pull.dy) };
     for (let k = 0; k < 30 && p.y > 0; k++) { for (let s = 0; s < 4; s++) stepBall(p, 0.012); aim.push({ x: p.x, y: p.y, z: p.z }); }
   }
-  const meRole = g.phase === 'rebuild' ? (isMe(runnerId()) && g.mode !== 'local' ? 'attacker' : isMe(defenderId()) && g.mode !== 'local' ? 'defender' : null) : null;
+  const meRole = g.phase === 'rebuild' ? (isMe(runnerId()) ? 'attacker' : isMe(defenderId()) ? 'defender' : null) : null;
   return {
     phase: g.phase, stacked: g.stacked, loose: g.loose, ball: g.ball, aim, carry: runner?.carry ?? null, glow: g.phase === 'rebuild' ? g.stacked : -1,
     attacker: runner ? { team: at, x: runner.x, y: runner.y, z: runner.z, name: a.players[runner.who] }
@@ -325,23 +326,53 @@ function hud() {
       return `<li class="${active ? 'active' : ''} ${out ? 'out' : ''}">${esc(p)}${out ? ' ❌' : ''}</li>`;
     }).join('');
   });
-  const you = id => (g.mode !== 'local' && id === net.myId ? ' <span class="you">YOU!</span>' : '');
-  const a = attackTeam().players, local = g.mode === 'local';
+  const you = id => (id === net.myId ? ' <span class="you">YOU!</span>' : '');
+  const a = attackTeam().players;
   $('turn').innerHTML = g.phase === 'aim'
-    ? `🎯 <b>${esc(a[thrower()])}</b>${you(throwerId())}: click &amp; drag DOWN to pull back, sideways to aim, release to throw!`
-    : `🧱 <b>${esc(a[g.runner.who])}</b>${you(runnerId())}: ${local ? 'W A S D' : 'WASD / arrows'} to run, Space jump, stack biggest first! &nbsp;
-       🔵 <b>${esc(defendTeam().players[defender()])}</b>${you(defenderId())}: ${local ? 'ARROWS' : 'keys'} to move, CLICK the ground to throw!`;
+    ? `🎯 <b>${esc(a[thrower()])}</b>${you(throwerId())}: hold 🎯 THROW (or Space), release to throw · ◀ ▶ aim`
+    : `🧱 <b>${esc(a[g.runner.who])}</b>${you(runnerId())}: arrows / WASD to run, Space jump, stack biggest first! &nbsp;
+       🔵 <b>${esc(defendTeam().players[defender()])}</b>${you(defenderId())}: arrows to move, 🎯 THROW (or click the ground) to hit the runner!`;
   $('caption').textContent = g.caption;
+  // Big prompt over the field: tells THIS device exactly what to do right now.
+  const r = g.runner;
+  $('prompt').textContent = g.phase === 'aim'
+    ? (isMe(throwerId()) ? '🎯 YOUR THROW! Hold THROW (or Space) — release when the power bar is right · ◀ ▶ to aim'
+      : `⏳ Waiting for ${a[thrower()]} to throw…`)
+    : g.phase === 'rebuild' && r
+      ? (isMe(runnerId()) ? `🏃 RUN! Pick stone #${g.stacked + 1} and stack it on the circle`
+        : isMe(defenderId()) ? '🛡️ DEFEND! Move close, tap 🎯 THROW to hit the runner'
+        : `👀 ${a[r.who]} is rebuilding…`)
+      : '';
+  $('prompt').hidden = !$('prompt').textContent;
 }
 
 // ---------- On-screen controls (phones, or the 🎮 button on desktop) ----------
 // Direction buttons act like the W A S D keys. The 🎯 button throws at the runner if you're the defender.
 export function padKey(key, down) {
-  if (!g || g.myKeys[key] === down) return;
+  if (!g) return;
+  if (g.phase === 'aim' && isMe(throwerId())) { // aiming: left/right turn the throw, Space = THROW button
+    if (key === ' ') return down ? padThrow() : padThrowRelease();
+    const side = { a: -1, arrowleft: -1, d: 1, arrowright: 1 }[key];
+    if (side && down) g.aimSide = Math.max(-1, Math.min(1, g.aimSide + side * 0.25));
+  }
+  if (g.myKeys[key] === down) return;
   g.myKeys[key] = down;
   if (g.phase === 'rebuild') act({ kind: 'keys', keys: { ...g.myKeys } });
 }
+// Hold to charge: power swings 0 → 1 → 0 so timing the release is the skill.
+function chargeDrag() {
+  const t = g.charge == null ? 0.5 : ((performance.now() - g.charge) / 900) % 2;
+  const power = t < 1 ? t : 2 - t;
+  return { dx: -g.aimSide * 133, dy: 60 + power * 240, power }; // same units as a mouse drag
+}
+export function padThrowRelease() {
+  if (g?.charge == null) return;
+  const { dx, dy } = chargeDrag();
+  g.charge = null;
+  if (g.phase === 'aim' && !g.ball) act({ kind: 'throw', dx, dy });
+}
 export function padThrow() {
+  if (g?.phase === 'aim' && !g.ball && isMe(throwerId())) g.charge = performance.now();
   if (g?.phase === 'rebuild' && g.runner && isMe(defenderId())) act({ kind: 'def', x: g.runner.x, z: g.runner.z });
 }
 

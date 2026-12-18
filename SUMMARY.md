@@ -4,7 +4,7 @@
 Rules: official_docs/ (solo, public repo + regular commits, live URL, PPT, desktop browser, original, bug-free).
 
 ## Game (pivoted at 18:00 from "Jackpot Raiders" to Sitolia Showdown)
-Local multiplayer Sitolia/Pithu: 2 teams × 2–5 players on one laptop. Throw (slingshot drag) → pile breaks → rebuild (keyboard) while defender clicks to lob the ball (mouse). Hit = out, next teammate. Rebuilt = +1 point, attackers throw again. All miss / all out / 45 s time-up = side change. First to 3/5/7 wins.
+Online-only multiplayer Sitolia/Pithu: 2 teams × 2–5 players, each on their own device (PeerJS room code). Throw (hold THROW, power bar) → pile breaks → rebuild while a defender throws the ball. Hit = out, next teammate. Rebuilt = +1 point. All miss / all out / 45 s time-up = side change. First to 3/5/7 wins. Same-device mode removed on 18 Dec.
 
 ## Done ✅
 - Setup, match, winner screens; tutorial; Hindi meme voice lines (start/hit/miss/out/sitolia/win) + crash/cheer SFX + synth sfx; mute

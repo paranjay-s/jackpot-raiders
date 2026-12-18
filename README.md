@@ -1,18 +1,35 @@
 # 🪨 Sitolia Showdown
 
-The Indian gully game **Sitolia / Pithu / Lagori** as a web game. 2 teams of 2–5 players share one laptop.
+The Indian gully game **Sitolia / Pithu / Lagori** as an online 3D web game. 2 teams of 2–5 players, **each player on their own phone or computer**.
 
-- **Throw:** the attacker drags back and releases (slingshot) to knock down the pile of 7 stones.
-- **Rebuild:** the attacker runs around the 3D field (W A S D, Space to jump) and restacks the stones, biggest first, within 45 s…
-- **Defend:** …while a defender clicks on the field to throw the ball at them. Hit = out, next teammate continues.
-- Rebuilt = +1 point. First to the target score wins. Meme commentary in Hindi 🔊.
+### ▶ Play now: https://jackpot-raiders.vercel.app
 
-**Play locally:** `python3 -m http.server` → http://localhost:8000 · **Test rules:** `node test.js`
+![5 devices playing in one room](assets/demo.gif)
+
+*One room, 5 players, recorded at the same time. Top: Chromium desktop (host) · Chromium (the engine Brave and Edge use) · Safari engine (WebKit). Bottom: iPhone 13 (WebKit, landscape) · Android Pixel 7 (Chrome, landscape). [Full video (mp4)](assets/demo.mp4). These were automated browsers on one Mac, not real phones.*
+
+## How to play
+1. **One player creates a room.** Open the link, type your name, tap **Create room**. You get a 4-letter code.
+2. **Friends join.** They open the same link on their own phone or laptop, type the code, tap **Join**.
+3. Everyone picks **Join Red** or **Join Blue** (2–5 per team). The host picks the target score and taps **START MATCH**.
+4. On phones, tap **⛶ Full screen** and turn the phone sideways.
+
+**The big yellow box on top of the field always tells YOU what to do right now.**
+
+| Step | Who | What to do |
+|---|---|---|
+| 🎯 Throw | the attacker whose turn it is | Hold **🎯 THROW** (or Space). The power bar swings; release when it's right. ◀ ▶ aims. Dots show where the ball goes. Knock down the 7 stones. |
+| 🧱 Rebuild | the same attacker | Run with the arrows / W A S D (Space jumps). Walk to stone **#1** (biggest), then to the circle; then #2… all 7 within 45 s = **+1 point**. |
+| 🛡️ Defend | one defender | Run with the arrows, tap **🎯 THROW** (or click the ground) to hit the runner. Hit = OUT, the next teammate continues. |
+
+Missed all throws, or everyone is out? The sides swap. The first team to reach the target score wins.
+
+**Run it yourself:** `python3 -m http.server` → http://localhost:8000 · **Test the rules:** `node test.js`
 
 ## Code map
 | File | What it does |
 |---|---|
-| `js/main.js` | Team setup screen (2–5 players each), start / rematch |
+| `js/main.js` | Online room: create / join, pick team, start / rematch, touch buttons, full screen |
 | `js/game.js` | The match logic: throw phase, rebuild phase, inputs, online sync |
 | `js/view3d.js` | The 3D world (Three.js): village, animated players, stones, camera |
 | `js/net.js` | Online rooms (PeerJS): host runs the game, guests send inputs |

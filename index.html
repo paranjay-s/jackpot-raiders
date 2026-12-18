@@ -20,16 +20,11 @@
       <img src="assets/pile.webp" alt="Sitolia stones and ball" class="hero-pile">
       <div>
         <h1>SITOLIA<br><span>SHOWDOWN</span></h1>
-        <p class="tag">Desi gully game. 2 teams. 7 stones. 1 ball. Full drama.</p>
+        <p class="tag">Desi gully game, online. 2 teams. 7 stones. 1 ball. Full drama.</p>
       </div>
     </div>
-    <div class="tabs">
-      <button id="tab-local" class="tab on">💻 Same laptop</button>
-      <button id="tab-online" class="tab">🌐 Online room</button>
-    </div>
-
     <!-- Online: create or join a room, pick a team -->
-    <div id="online" hidden>
+    <div id="online">
       <input id="myname" class="field-in" maxlength="14" placeholder="Your name">
       <div class="join-row">
         <button id="host" class="btn">🏠 Create room</button>
@@ -51,27 +46,7 @@
       </div>
     </div>
 
-    <div id="local">
-    <div class="teams">
-      <div class="team red">
-        <img src="assets/red.webp" alt="" class="avatar">
-        <input id="tname0" class="tname" maxlength="16" aria-label="Team 1 name">
-        <div id="players0"></div>
-        <button id="add0" class="btn ghost">+ Add player</button> <span id="count0" class="count"></span>
-      </div>
-      <div class="vs">VS</div>
-      <div class="team blue">
-        <img src="assets/blue.webp" alt="" class="avatar">
-        <input id="tname1" class="tname" maxlength="16" aria-label="Team 2 name">
-        <div id="players1"></div>
-        <button id="add1" class="btn ghost">+ Add player</button> <span id="count1" class="count"></span>
-      </div>
-    </div>
-    <p class="rules">2–5 players per team · one laptop: attacker on keyboard, defender on mouse</p>
     <label class="target">First to <select id="target"><option>3</option><option selected>5</option><option>7</option></select> points</label>
-    <p id="setup-msg" class="err"></p>
-    <button id="start" class="btn big">▶ KHEL SHURU!</button>
-    </div>
     <button class="btn ghost" data-guide="howto">❓ How to play</button>
   </section>
 
@@ -86,6 +61,8 @@
     <div class="stage">
       <canvas id="field"></canvas>
       <div id="timer" hidden><div id="timer-fill"></div><span id="timer-text"></span></div>
+      <div id="prompt" hidden></div>
+      <div id="power" hidden><div id="power-fill"></div><span>POWER</span></div>
       <!-- On-screen controls: shown on phones, or with the 🎮 button -->
       <div id="pad" hidden>
         <div class="dpad">
@@ -102,6 +79,7 @@
     </div>
     <p id="caption" class="caption"></p>
     <button class="btn ghost" data-guide="howto">❓ Rules</button>
+    <button id="fullscreen" class="btn ghost">⛶ Full screen</button>
     <button id="pad-toggle" class="btn ghost">🎮 Touch controls</button>
     <button id="quit" class="btn ghost">✕ Quit</button>
   </section>
@@ -113,7 +91,7 @@
     <p id="winner-players" class="tag"></p>
     <p class="tag">6… 7! Jeet gaye! 🎉</p>
     <button id="again" class="btn big">🔁 Rematch</button>
-    <button id="newteams" class="btn ghost">New teams</button>
+    <button id="newteams" class="btn ghost">Leave room</button>
   </section>
 
   <!-- Tutorial card -->

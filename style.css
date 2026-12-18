@@ -152,3 +152,17 @@ h1 span { color: #fff; font-size: .62em; text-shadow: 3px 3px 0 var(--teal); }
   .scoreboard ul, .caption, #game .btn.ghost { display: none; }
   #field { max-height: 78vh; width: auto; max-width: 100%; }
 }
+
+/* Who must act right now, and how (shown over the field) */
+#prompt { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: 92%;
+  background: rgba(20,10,0,.78); color: #ffd84d; font-weight: 800; padding: 6px 14px; border-radius: 12px;
+  border: 2px solid #ffd84d; text-align: center; font-size: clamp(12px, 2.2vw, 18px); pointer-events: none; }
+#power { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; width: min(320px, 60%);
+  height: 18px; background: rgba(0,0,0,.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; pointer-events: none; }
+#power-fill { height: 100%; width: 0; background: linear-gradient(90deg, #3c3, #fd3, #e33); }
+#power span { position: absolute; inset: 0; text-align: center; font: 800 11px/14px sans-serif; color: #fff; }
+#pad-throw { animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+#prompt { top: 44px; }
+/* Phones held sideways: the big prompt already says what to do, so drop the long help line to give the field room */
+@media (max-height: 500px) { #turn, #caption { display: none; } }
