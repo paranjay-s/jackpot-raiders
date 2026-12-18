@@ -11,9 +11,12 @@ Local multiplayer Sitolia/Pithu: 2 teams × 2–5 players on one laptop. Throw (
 - Memes from Google India 2026 list: "Grout bhar denge", "6 7", Nihilist penguin, plus Moye moye / Bahut hard
 - node test.js passes; headless Chromium: full hit → out → rebuild → +1 point, 0 errors
 
+- Online rooms (js/net.js PeerJS star; host runs sim + sends state 25 Hz, guests send inputs; host validates sender owns the role; host substitutes for disconnected players). 4-browser test passed: lobby, teams, throw, guest defender OUT, sync
+
 ## To do ⏳
 - [ ] Human playtest in Safari (balance: throw power ×6, defender lob 0.85 s, cooldown 1.1 s, rebuild 45 s)
+- [ ] Light 3D field (Three.js) — only if time; 2D stays as fallback
 - [ ] PPT (must be ready tonight)
 
 ## Not doing ❌
-Online multiplayer (no time; local hot-seat instead) · C#/Unity · Three.js · deleting git history (rules need it)
+C#/Unity · Three.js · deleting git history (rules need it)

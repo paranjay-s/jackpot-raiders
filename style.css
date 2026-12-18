@@ -85,3 +85,17 @@ h1 span { color: #fff; font-size: .62em; text-shadow: 3px 3px 0 var(--teal); }
 
 @media (max-width: 700px) { h1 { font-size: 2.4rem; } .vs { width: 100%; } .score { font-size: 1.8rem; } .banner { font-size: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* Online room */
+.tabs { display: inline-flex; gap: 6px; margin: 14px 0 4px; background: #000a; padding: 6px; border-radius: 16px; }
+.tab { font: 800 1.1rem 'Baloo 2'; color: #fff; background: transparent; border: none; border-radius: 12px; padding: 8px 18px; cursor: pointer; }
+.tab.on { background: var(--saffron); color: var(--ink); }
+.field-in { font: 800 1.2rem 'Baloo 2'; padding: 8px 14px; border-radius: 12px; border: 3px solid var(--saffron); text-align: center; margin: 8px; }
+.code { width: 130px; text-transform: uppercase; letter-spacing: .2em; }
+.join-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.or { margin: 0 6px; opacity: .8; }
+.room-code { font-size: 2.4rem; color: var(--saffron); letter-spacing: .2em; text-shadow: 3px 3px 0 var(--pink); }
+.lobby-list { list-style: none; padding: 0; min-height: 60px; }
+.lobby-list li { background: #fff1; border-radius: 10px; margin: 4px 0; padding: 4px; font-weight: 800; }
+.team h3 { margin: 4px 0; }
+.you { background: var(--pink); color: #fff; border-radius: 8px; padding: 0 6px; font-size: .8em; }

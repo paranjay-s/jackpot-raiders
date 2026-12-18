@@ -3,6 +3,7 @@ import { $, show, guide } from './ui.js';
 import { MIN_TEAM, MAX_TEAM, validateTeams } from './rules.js';
 import { startMatch } from './game.js';
 import { sfx, play, toggleMute } from './audio.js';
+import { net, hostRoom, joinRoom, send, leave } from './net.js';
 
 const SAVE = 'sitolia-teams';
 const DEFAULT = [
@@ -44,17 +45,122 @@ $('start').onclick = () => {
   if (err) return;
   teams = teams.map(t => ({ name: t.name.trim(), players: t.players.map(p => p.trim()).filter(Boolean) }));
   localStorage.setItem(SAVE, JSON.stringify(teams));
-  guide('howto').then(() => startMatch(teams, +$('target').value, showWinner));
+  const withIds = teams.map(t => ({ ...t, ids: t.players.map(() => 'local') }));
+  guide('howto').then(() => startMatch(withIds, +$('target').value, showWinner));
 };
 
 function showWinner(team) {
   $('winner-name').textContent = team.name;
   $('winner-players').textContent = team.players.join(' · ');
+  $('again').hidden = net.role === 'guest'; // in an online room only the host starts the rematch
   show('winner');
 }
-$('again').onclick = () => startMatch(teams, +$('target').value, showWinner);
-$('newteams').onclick = () => { show('setup'); renderSetup(); };
-$('quit').onclick = () => { if (confirm('Quit this match?')) { show('setup'); renderSetup(); } };
+$('again').onclick = () => (net.role === 'host' ? startOnline() : $('start').onclick());
+$('newteams').onclick = backToSetup;
+$('quit').onclick = () => { if (confirm('Quit this match?')) backToSetup(); };
+
+function backToSetup() {
+  leave();
+  $('lobby').hidden = true;
+  $('room-msg').textContent = '';
+  show('setup');
+  renderSetup();
+}
+
+// ---------- Online room ----------
+const TEAM_NAMES = ['Red Rockets', 'Blue Blasters'];
+let lobby = []; // host only: [{ id, name, team }]
+const myName = () => $('myname').value.trim().slice(0, 14) || 'Player';
+const roomMsg = t => { $('room-msg').textContent = t; };
+net.onError = e => roomMsg('⚠️ ' + (e.type === 'peer-unavailable' ? 'Room not found, check the code.' : e.message));
+
+$('tab-local').onclick = () => setTab(false);
+$('tab-online').onclick = () => setTab(true);
+function setTab(online) {
+  $('online').hidden = !online;
+  $('local').hidden = online;
+  $('tab-online').classList.toggle('on', online);
+  $('tab-local').classList.toggle('on', !online);
+}
+
+function renderLobby(players, me) {
+  $('lobby').hidden = false;
+  [0, 1].forEach(t => {
+    $('lobby' + t).replaceChildren(...players.filter(p => p.team === t).map(p => {
+      const li = document.createElement('li');
+      li.textContent = p.name + (p.id === me ? ' (you)' : '') + (p.id === 'host' ? ' 👑' : ''); // names are user input: textContent only
+      return li;
+    }));
+  });
+}
+
+function hostUpdate() {
+  send({ t: 'lobby', players: lobby });
+  renderLobby(lobby, 'host');
+}
+
+$('host').onclick = async () => {
+  roomMsg('Creating room…');
+  try {
+    const code = await hostRoom();
+    $('room-code').textContent = code;
+    roomMsg('');
+    lobby = [{ id: 'host', name: myName(), team: 0 }];
+    net.onMsg = (m, from) => {
+      const p = lobby.find(x => x.id === from);
+      if (m.t === 'hello' && !p) {
+        const reds = lobby.filter(x => x.team === 0).length;
+        lobby.push({ id: from, name: String(m.name).slice(0, 14) || 'Player', team: reds <= lobby.length - reds ? 0 : 1 });
+      }
+      if (m.t === 'team' && p && (m.team === 0 || m.team === 1)) p.team = m.team;
+      hostUpdate();
+    };
+    net.onLeave = id => { lobby = lobby.filter(x => x.id !== id); hostUpdate(); };
+    $('online-start').hidden = false;
+    $('wait-host').hidden = true;
+    hostUpdate();
+  } catch { /* shown by net.onError */ }
+};
+
+$('join').onclick = async () => {
+  const code = $('code').value.trim();
+  if (code.length !== 4) return roomMsg('Enter the 4-letter code.');
+  roomMsg('Joining…');
+  try {
+    await joinRoom(code);
+    roomMsg('');
+    $('room-code').textContent = code.toUpperCase();
+    $('online-start').hidden = true;
+    $('wait-host').hidden = false;
+    net.onMsg = m => {
+      if (m.t === 'lobby') renderLobby(m.players, net.myId);
+      if (m.t === 'start') guide('howto').then(() => startMatch(m.teams, m.target, showWinner, 'guest'));
+    };
+    net.onLeave = () => { alert('The host left the room.'); backToSetup(); };
+    send({ t: 'hello', name: myName() });
+  } catch (e) { roomMsg('⚠️ ' + e.message); }
+};
+
+document.querySelectorAll('.pickteam').forEach(b => {
+  b.onclick = () => {
+    const team = +b.dataset.team;
+    if (net.role === 'host') { lobby.find(x => x.id === 'host').team = team; hostUpdate(); }
+    if (net.role === 'guest') send({ t: 'team', team });
+  };
+});
+
+$('online-start').onclick = startOnline;
+function startOnline() {
+  const onlineTeams = [0, 1].map(t => {
+    const ps = lobby.filter(p => p.team === t);
+    return { name: TEAM_NAMES[t], players: ps.map(p => p.name), ids: ps.map(p => p.id) };
+  });
+  const err = validateTeams(onlineTeams);
+  if (err) return roomMsg(err);
+  const target = +$('target').value;
+  send({ t: 'start', teams: onlineTeams, target });
+  guide('howto').then(() => startMatch(onlineTeams, target, showWinner, 'host'));
+}
 document.querySelectorAll('[data-guide]').forEach(b => { b.onclick = () => guide(b.dataset.guide, true); });
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 

@@ -19,6 +19,35 @@
         <p class="tag">Desi gully game. 2 teams. 7 stones. 1 ball. Full drama.</p>
       </div>
     </div>
+    <div class="tabs">
+      <button id="tab-local" class="tab on">💻 Same laptop</button>
+      <button id="tab-online" class="tab">🌐 Online room</button>
+    </div>
+
+    <!-- Online: create or join a room, pick a team -->
+    <div id="online" hidden>
+      <input id="myname" class="field-in" maxlength="14" placeholder="Your name">
+      <div class="join-row">
+        <button id="host" class="btn">🏠 Create room</button>
+        <span class="or">or</span>
+        <input id="code" class="field-in code" maxlength="4" placeholder="CODE" autocomplete="off">
+        <button id="join" class="btn">🔗 Join</button>
+      </div>
+      <p id="room-msg" class="err"></p>
+      <div id="lobby" hidden>
+        <h2>Room code: <span id="room-code" class="room-code"></span></h2>
+        <p class="tag">Share this code. Everyone opens the game link → Online room → Join.</p>
+        <div class="teams">
+          <div class="team red"><img src="assets/red.webp" alt="" class="avatar"><h3>Red Rockets</h3><ul id="lobby0" class="lobby-list"></ul><button class="btn ghost pickteam" data-team="0">Join Red</button></div>
+          <div class="vs">VS</div>
+          <div class="team blue"><img src="assets/blue.webp" alt="" class="avatar"><h3>Blue Blasters</h3><ul id="lobby1" class="lobby-list"></ul><button class="btn ghost pickteam" data-team="1">Join Blue</button></div>
+        </div>
+        <button id="online-start" class="btn big" hidden>▶ START MATCH</button>
+        <p id="wait-host" class="tag" hidden>Waiting for the host to start…</p>
+      </div>
+    </div>
+
+    <div id="local">
     <div class="teams">
       <div class="team red">
         <img src="assets/red.webp" alt="" class="avatar">
@@ -38,6 +67,7 @@
     <label class="target">First to <select id="target"><option>3</option><option selected>5</option><option>7</option></select> points</label>
     <p id="setup-msg" class="err"></p>
     <button id="start" class="btn big">▶ KHEL SHURU!</button>
+    </div>
     <button class="btn ghost" data-guide="howto">❓ How to play</button>
   </section>
 

@@ -2,6 +2,7 @@
 // (attacker restacks the stones while a defender throws the ball at them).
 import { $, show, banner } from './ui.js';
 import { sfx, play } from './audio.js';
+import { net, send, connectedIds } from './net.js';
 import { STONES, REBUILD_SECONDS, MEMES, stoneWidth, STONE_H, canPick, stepBall, lobVelocity, hitsRect, nextAlive } from './rules.js';
 
 const W = 960, H = 540, GROUND = 470, PILE_X = 520, THROW_X = 110, DEF_X = 870;
@@ -14,22 +15,27 @@ const FACES_RIGHT = [true, false]; // red boy faces right, blue girl faces left 
 let g = null; // the current match
 
 // ---------- Setup ----------
-export function startMatch(teams, target, onEnd) {
+// mode: 'local' (one laptop), 'host' (runs the game, sends state) or 'guest' (sends inputs, draws state).
+// Each team has players (names) and ids (who controls them online; 'local' for one-laptop play).
+export function startMatch(teams, target, onEnd, mode = 'local') {
   g = {
-    teams: teams.map(t => ({ name: t.name, players: t.players, score: 0, turn: 0, defTurn: 0 })),
+    mode, myKeys: {}, lastSync: 0,
+    teams: teams.map(t => ({ name: t.name, players: t.players, ids: t.ids, score: 0, turn: 0, defTurn: 0 })),
     target, onEnd, attack: 0, phase: 'aim', thrown: 0,
     ball: null, drag: null, stacked: STONES, loose: [], keys: {},
     runner: null, outs: new Set(), defCooldown: 0, rebuildEnd: 0, caption: '', over: false,
   };
   show('game');
   bindInputs();
-  newAttack(0, MEMES.start);
-  play('start');
+  if (mode === 'guest') net.onMsg = fromHost;
+  if (mode === 'host') net.onMsg = (m, from) => { if (m.t === 'input') applyInput(m.a, from); };
+  if (mode !== 'guest') { newAttack(0, MEMES.start); fx('start'); }
   let last = performance.now();
   const match = g;
   requestAnimationFrame(function loop(now) {
     if (match !== g) return; // a new match started; stop this loop
-    update(Math.min(0.033, (now - last) / 1000), now);
+    if (match.mode !== 'guest') update(Math.min(0.033, (now - last) / 1000), now);
+    if (match.mode === 'host' && now - match.lastSync > 40) { match.lastSync = now; send({ t: 'state', s: snapshot() }); }
     last = now;
     draw(now);
     requestAnimationFrame(loop);
@@ -41,7 +47,19 @@ const defendTeam = () => g.teams[1 - g.attack];
 const thrower = () => attackTeam().turn % attackTeam().players.length;
 const defender = () => defendTeam().defTurn % defendTeam().players.length;
 
-function say(text) { g.caption = text; banner(text); hud(); }
+// Who may control a role: the player with that id, or the host standing in for someone who left.
+const throwerId = () => attackTeam().ids[thrower()];
+const runnerId = () => g.runner && attackTeam().ids[g.runner.who];
+const defenderId = () => defendTeam().ids[defender()];
+const isMe = id => g.mode === 'local' || id === net.myId || (g.mode === 'host' && id !== 'host' && !connectedIds().includes(id));
+
+// Sound + banner on this screen, and on every guest's screen when hosting.
+function fx(sound, text) {
+  if (sound) play(sound);
+  if (text) { g.caption = text; banner(text); hud(); }
+  if (g.mode === 'host') send({ t: 'fx', sound, text });
+}
+function say(text) { fx(null, text); }
 
 // The attacking team gets one throw per player.
 function newAttack(team, text) {
@@ -61,24 +79,61 @@ function bindInputs() {
   const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
   cv.onpointerdown = e => {
     const p = pos(e);
-    if (g.phase === 'aim' && !g.ball) g.drag = { start: p, now: p };
-    if (g.phase === 'rebuild') defenderThrow(p.x);
+    if (g.phase === 'aim' && !g.ball && isMe(throwerId())) g.drag = { start: p, now: p };
+    if (g.phase === 'rebuild' && isMe(defenderId())) act({ kind: 'def', x: p.x });
   };
   cv.onpointermove = e => { if (g.drag) g.drag.now = pos(e); };
   cv.onpointerup = () => {
     if (!g.drag) return;
     const v = aimVelocity(g.drag);
     g.drag = null;
-    if (Math.hypot(v.vx, v.vy) < 150) return; // too small a pull: ignore (a click, not a throw)
+    if (Math.hypot(v.vx, v.vy) >= 150) act({ kind: 'throw', ...v }); // a tiny pull is a click, not a throw
+  };
+  const setKey = (e, down) => {
+    const k = e.key.toLowerCase();
+    if (!['arrowleft', 'arrowright', 'arrowup', 'a', 'd', 'w', ' '].includes(k) || g?.myKeys[k] === down) return;
+    if (e.target.tagName !== 'INPUT') e.preventDefault();
+    g.myKeys[k] = down;
+    if (g.phase === 'rebuild' && isMe(runnerId())) act({ kind: 'keys', keys: { ...g.myKeys } });
+  };
+  onkeydown = e => g && setKey(e, true);
+  onkeyup = e => g && setKey(e, false);
+}
+
+// A player action. Guests send it to the host; the host (or local play) applies it.
+function act(a) {
+  if (g.mode === 'guest') send({ t: 'input', a });
+  else applyInput(a, net.myId);
+}
+
+// Runs on the host / local game. Checks the sender really controls that role (guests can't cheat).
+function applyInput(a, from) {
+  const ok = id => g.mode === 'local' || from === id || (from === 'host' && isMe(id));
+  if (a.kind === 'throw' && g.phase === 'aim' && !g.ball && ok(throwerId())) {
+    const v = aimVelocity({ start: { x: 0, y: 0 }, now: { x: -(+a.vx || 0) / 6, y: -(+a.vy || 0) / 6 } }); // re-clamps speed
     g.ball = { x: THROW_X + 30, y: GROUND - 90, ...v, from: 'attack' };
     sfx.throw();
-  };
-  onkeydown = e => {
-    if (g?.phase !== 'rebuild') return;
-    g.keys[e.key.toLowerCase()] = true;
-    if (['arrowleft', 'arrowright', 'arrowup', ' '].includes(e.key.toLowerCase())) e.preventDefault();
-  };
-  onkeyup = e => { if (g) g.keys[e.key.toLowerCase()] = false; };
+  }
+  if (a.kind === 'def' && g.phase === 'rebuild' && ok(defenderId())) defenderThrow(+a.x || 0);
+  if (a.kind === 'keys' && g.phase === 'rebuild' && ok(runnerId())) g.keys = { ...a.keys };
+}
+
+// ---------- Online sync ----------
+function snapshot() {
+  const { phase, attack, thrown, stacked, loose, ball, runner, caption, over } = g;
+  return { phase, attack, thrown, stacked, loose, ball, runner, caption, over, outs: [...g.outs],
+    rebuildLeft: g.rebuildEnd - performance.now(), teams: g.teams.map(({ score, turn, defTurn }) => ({ score, turn, defTurn })) };
+}
+
+function fromHost(m) {
+  if (m.t === 'state') {
+    const { teams, outs, rebuildLeft, ...rest } = m.s;
+    Object.assign(g, rest, { outs: new Set(outs), rebuildEnd: performance.now() + rebuildLeft });
+    teams.forEach((t, i) => Object.assign(g.teams[i], t));
+    if (performance.now() - (g.lastHudAt || 0) > 250) { g.lastHudAt = performance.now(); hud(); }
+  }
+  if (m.t === 'fx') { if (m.sound) play(m.sound); if (m.text) { g.caption = m.text; banner(m.text); hud(); } }
+  if (m.t === 'end') g.onEnd(g.teams[m.team]);
 }
 
 // Slingshot: pull back, the ball flies the opposite way. Longer pull = faster.
@@ -127,7 +182,7 @@ function updateBall(dt) {
 }
 
 function miss() {
-  play('miss');
+  fx('miss');
   attackTeam().turn++;
   g.thrown++;
   if (g.thrown >= attackTeam().players.length) return newAttack(1 - g.attack, `${MEMES.miss} ${MEMES.switch}`);
@@ -136,8 +191,8 @@ function miss() {
 
 function pileHit() {
   g.ball = null;
-  play('crash');
-  setTimeout(() => play('hit'), 500);
+  fx('crash');
+  setTimeout(() => fx('hit'), 500);
   // Every stone flies to its own random spot on the field (shuffled slots, so they don't overlap).
   const slots = [230, 300, 370, 640, 710, 780, 430].sort(() => Math.random() - 0.5);
   g.loose = Array.from({ length: STONES }, (_, i) => {
@@ -148,6 +203,7 @@ function pileHit() {
   g.phase = 'rebuild';
   g.outs = new Set();
   g.runner = { who: thrower(), x: THROW_X, y: 0, vy: 0, carry: null };
+  g.keys = {};
   attackTeam().turn++;
   g.rebuildEnd = performance.now() + REBUILD_SECONDS * 1000;
   say(MEMES.hit);
@@ -176,30 +232,31 @@ function updateRunner(dt, now) {
     sfx.place();
     if (g.stacked === STONES) return pileDone();
   }
-  if (now > g.rebuildEnd) { play('out'); newAttack(1 - g.attack, `${MEMES.timeup} ${MEMES.switch}`); }
+  if (now > g.rebuildEnd) { fx('out'); newAttack(1 - g.attack, `${MEMES.timeup} ${MEMES.switch}`); }
 }
 
 function runnerOut() {
   g.ball = null;
   const r = g.runner;
-  play('out');
+  fx('out');
   if (r.carry) { g.loose.push({ ...r.carry, x: r.x, y: GROUND - 60, vx: 0, vy: 0, resting: false }); }
   g.outs.add(r.who);
   const next = nextAlive(attackTeam().players.length, r.who, g.outs);
   if (next === null) return newAttack(1 - g.attack, `${MEMES.fail} ${MEMES.switch}`);
   g.runner = { who: next, x: THROW_X, y: 0, vy: 0, carry: null };
+  g.keys = {};
   say(`${MEMES.out} ${attackTeam().players[next]}, your turn!`);
 }
 
 function pileDone() {
   const t = attackTeam();
   t.score++;
-  play('sitolia');
-  setTimeout(() => play('cheer', 0.6), 300);
+  fx('sitolia');
+  setTimeout(() => fx('cheer'), 300);
   if (t.score >= g.target) {
     g.over = true;
     hud();
-    setTimeout(() => { play('win'); g.onEnd(t); }, 1200);
+    setTimeout(() => { fx('win'); if (g.mode === 'host') send({ t: 'end', team: g.attack }); g.onEnd(t); }, 1200);
     return say(`${MEMES.win} ${t.name}`);
   }
   newAttack(g.attack, MEMES.sitolia + ' Throw again!');
@@ -219,9 +276,10 @@ function hud() {
     }).join('');
   });
   const a = attackTeam().players;
+  const you = id => (g.mode !== 'local' && id === net.myId ? ' <span class="you">YOU!</span>' : '');
   $('turn').innerHTML = g.phase === 'aim'
-    ? `🎯 <b>${escapeHtml(a[thrower()])}</b> (${escapeHtml(attackTeam().name)}): drag back & release to throw at the Sitolia!`
-    : `🧱 <b>${escapeHtml(a[g.runner.who])}</b>: ← → move, ↑ jump, stack biggest first! &nbsp; 🔵 <b>${escapeHtml(defendTeam().players[defender()])}</b>: CLICK to throw at them!`;
+    ? `🎯 <b>${escapeHtml(a[thrower()])}</b>${you(throwerId())} (${escapeHtml(attackTeam().name)}): drag back & release to throw at the Sitolia!`
+    : `🧱 <b>${escapeHtml(a[g.runner.who])}</b>${you(runnerId())}: ← → move, ↑ jump, stack biggest first! &nbsp; 🔵 <b>${escapeHtml(defendTeam().players[defender()])}</b>${you(defenderId())}: CLICK to throw at them!`;
   $('caption').textContent = g.caption;
 }
 
