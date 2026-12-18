@@ -302,6 +302,7 @@ function crowd() {
 
 // ---------- HUD (HTML around the 3D view) ----------
 function timer(now) {
+  if (Math.floor(now / 500) !== g.lastHud) { g.lastHud = Math.floor(now / 500); hud(); } // guests learn turn changes from state, so refresh text often
   const show = g.phase === 'rebuild' && !g.over;
   $('timer').hidden = !show;
   if (!show) return;
@@ -309,7 +310,6 @@ function timer(now) {
   $('timer-fill').style.width = left / REBUILD_SECONDS * 100 + '%';
   $('timer-fill').classList.toggle('low', left < 10);
   $('timer-text').textContent = `🧱 ${g.stacked}/${STONES} · next: stone #${g.stacked + 1} · ${Math.ceil(left)}s`;
-  if (Math.floor(now / 500) !== g.lastHud) { g.lastHud = Math.floor(now / 500); hud(); }
 }
 
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // player names are user input
