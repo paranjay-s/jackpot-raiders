@@ -1,129 +1,231 @@
-// 3D view (Three.js). It only DRAWS the match: the rules in game.js stay 2D (x along the field,
-// y = height), and here every 2D position is placed in a 3D village ground.
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { STONES, stoneWidth, STONE_H } from './rules.js';
+// The 3D world (Three.js): village ground, trees, houses, animated players, stones, ball, camera.
+// It only DRAWS what game.js says; it never changes the game.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { STONES, STONE_H, stoneRadius, PILE, THROW_POS, FIELD } from './rules.js';
 
-const S = 1 / 100;            // 100 game pixels = 1 metre
-const toX = x => (x - 480) * S; // game x → world x (field centre = 0)
+const TEAM_COLORS = [0xe53935, 0x1e88e5];
 const STONE_COLORS = [0x8d6e63, 0xa1887f, 0x795548, 0xbcaaa4, 0x6d4c41, 0xd7ccc8, 0x5d4037];
-let three = null;
+let w = null; // the world, built once
 
-function setup(canvas) {
+export function init(canvas) {
+  if (w) return;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xf6a65a);
-  scene.fog = new THREE.Fog(0xf6a65a, 12, 30);
-  const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 100);
+  scene.background = new THREE.Color(0xf7b267);
+  scene.fog = new THREE.Fog(0xf7b267, 18, 45);
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 200);
   const tex = src => { const t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; return t; };
-
-  // Lights: warm evening sun with shadows + soft sky light
-  scene.add(new THREE.HemisphereLight(0xffe0b2, 0x5d4037, 1.4));
-  const sun = new THREE.DirectionalLight(0xffcc80, 2.2);
-  sun.position.set(-6, 8, 6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -4 });
-  scene.add(sun);
-
-  // Mud ground + the village painting as a backdrop
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshStandardMaterial({ color: 0xc08050, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(40, 22.5), new THREE.MeshBasicMaterial({ map: tex('assets/field.webp'), fog: false }));
-  backdrop.position.set(0, 3.2, -13);
-  scene.add(backdrop);
-  // Boundary line (chalk) and the pile circle
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.82, 40), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(toX(520), 0.01, 0);
-  scene.add(ring);
-
-  // Stones: one cylinder per stone, reused every frame
-  const stones = Array.from({ length: STONES }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(stoneWidth(i) * S / 2, stoneWidth(i) * S / 2 * 1.05, STONE_H * S * 0.95, 20),
-      new THREE.MeshStandardMaterial({ color: STONE_COLORS[i], roughness: 0.9 }));
-    m.castShadow = true;
-    scene.add(m);
-    return m;
-  });
-
-  // Characters: flat cut-outs that always turn to face the camera
-  const charTex = [tex('assets/red.webp'), tex('assets/blue.webp')];
-  const makeChar = () => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.35), new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
-    m.castShadow = true;
+  const add = (geo, color, x, y, z, shadow = true) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.castShadow = shadow;
+    m.receiveShadow = true;
     scene.add(m);
     return m;
   };
-  const chars = { attacker: makeChar(), defender: makeChar() };
 
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xc6ff00 }));
-  ball.castShadow = true;
-  scene.add(ball);
-  const target = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.25, 24), new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.7 }));
+  // Light: low evening sun + warm sky
+  scene.add(new THREE.HemisphereLight(0xffe0b2, 0x6d4c41, 1.3));
+  const sun = new THREE.DirectionalLight(0xffcc80, 2.4);
+  sun.position.set(-10, 14, 8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10 });
+  scene.add(sun);
+
+  // Ground: mud field inside grass, chalk lines, pile circle
+  const ground = add(new THREE.PlaneGeometry(80, 60), 0x7cb342, 0, 0, 0, false);
+  ground.rotation.x = -Math.PI / 2;
+  const mud = add(new THREE.PlaneGeometry(FIELD.x * 2 + 3, FIELD.z * 2 + 3), 0xc68a55, 0, 0.005, 0, false);
+  mud.rotation.x = -Math.PI / 2;
+  const chalk = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const line = (geo, x, z) => { const m = new THREE.Mesh(geo, chalk); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); scene.add(m); };
+  line(new THREE.RingGeometry(0.8, 0.86, 48), PILE.x, PILE.z);
+  line(new THREE.PlaneGeometry(0.08, 4), THROW_POS.x + 0.6, THROW_POS.z);
+
+  // Village around the field: houses, neem trees, a little temple, the painted village far away
+  const houseColors = [0xff8a65, 0x4fc3f7, 0xfff176, 0xba68c8, 0x81c784, 0xf06292];
+  for (let i = 0; i < 9; i++) {
+    const x = -16 + i * 4 + Math.random(), z = -11 - Math.random() * 3, h = 2 + Math.random() * 1.5;
+    add(new THREE.BoxGeometry(3, h, 2.5), houseColors[i % houseColors.length], x, h / 2, z);
+    const roof = add(new THREE.ConeGeometry(2.3, 1.2, 4), 0xa1452f, x, h + 0.6, z);
+    roof.rotation.y = Math.PI / 4;
+  }
+  const tree = (x, z, s = 1) => {
+    add(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.4 * s, 8), 0x6d4c41, x, 1.2 * s, z);
+    add(new THREE.SphereGeometry(1.6 * s, 12, 10), 0x558b2f, x, 3.2 * s, z);
+  };
+  [[-12, -6], [12, -7], [-13, 5], [13, 6], [-4, -9], [6, -9.5], [0, 9], [-8, 9], [9, 9]].forEach(([x, z], i) => tree(x, z, 0.9 + (i % 3) * 0.2));
+  add(new THREE.BoxGeometry(2.5, 2.5, 2.5), 0xfff3e0, 16, 1.25, -12);
+  add(new THREE.ConeGeometry(1.4, 3.5, 8), 0xff7043, 16, 4.2, -12);
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 50), new THREE.MeshBasicMaterial({ map: tex('assets/field.webp'), fog: false }));
+  backdrop.position.set(0, 12, -40);
+  scene.add(backdrop);
+
+  // Stones: one cylinder per stone, reused every frame
+  const stones = Array.from({ length: STONES }, (_, i) => add(new THREE.CylinderGeometry(stoneRadius(i), stoneRadius(i) * 1.06, STONE_H * 0.95, 24), STONE_COLORS[i], 0, 0, 0));
+  const ball = add(new THREE.SphereGeometry(0.11, 16, 12), 0xc6ff00, 0, -5, 0);
+  const target = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.8 }));
   target.rotation.x = -Math.PI / 2;
   scene.add(target);
-  const dots = Array.from({ length: 30 }, () => {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    scene.add(d);
-    return d;
-  });
-  return { renderer, scene, camera, stones, chars, charTex, ball, target, dots, camX: 0, ground, ray: new THREE.Raycaster() };
+  const dots = Array.from({ length: 30 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), chalk); scene.add(d); return d; });
+
+  w = { renderer, scene, camera, stones, ball, target, dots, ground, ray: new THREE.Raycaster(), players: {}, camPos: new THREE.Vector3(-12, 5, 9), camLook: new THREE.Vector3() };
+  w.players.attacker = makePlayer();
+  w.players.defender = makePlayer();
+
+  // Animated robot character (free CC0 model by Quaternius). Until it loads, players are capsules.
+  new GLTFLoader().load('assets/models/robot.glb', gltf => {
+    w.gltf = gltf;
+    Object.values(w.players).forEach(p => { p.team = -1; }); // rebuild with the model on next frame
+  }, undefined, () => {});
 }
 
-// Place a character cut-out. lift = jump height in game pixels.
-function placeChar(t, mesh, team, x, lift, faceRight, facesRightInArt) {
-  mesh.visible = true;
-  mesh.material.map = t.charTex[team];
-  mesh.material.needsUpdate = true;
-  mesh.position.set(toX(x), 0.675 + lift * S, 0);
-  mesh.rotation.y = Math.atan2(t.camera.position.x - mesh.position.x, t.camera.position.z) * 0.6; // half-turn towards camera
-  mesh.scale.x = faceRight === facesRightInArt ? 1 : -1;
+function makePlayer() {
+  const root = new THREE.Group();
+  w.scene.add(root);
+  return { root, team: -1, body: null, mixer: null, actions: {}, current: null, label: null, labelText: '', last: new THREE.Vector3() };
 }
 
-// view: what game.js tells us to draw this frame.
-export function render3d(canvas, v) {
-  three ??= setup(canvas);
-  const t = three;
-  const { width, height } = canvas.getBoundingClientRect();
-  if (t.renderer.domElement.width !== Math.round(width * t.renderer.getPixelRatio())) t.renderer.setSize(width, height, false);
+// (Re)build a player's body in their team colour: the robot model if loaded, else a capsule.
+function dress(p, team) {
+  if (p.body) p.root.remove(p.body);
+  p.team = team;
+  p.actions = {};
+  p.current = null;
+  if (w.gltf) {
+    p.body = cloneSkinned(w.gltf.scene);
+    p.body.scale.setScalar(0.42);
+    p.body.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.material = o.material.clone();
+      if (o.material.name === 'Main') o.material.color.setHex(TEAM_COLORS[team]); // the robot's body paint
+    });
+    p.mixer = new THREE.AnimationMixer(p.body);
+    w.gltf.animations.forEach(c => { p.actions[c.name] = p.mixer.clipAction(c); });
+  } else {
+    p.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.9, 4, 12), new THREE.MeshStandardMaterial({ color: TEAM_COLORS[team] }));
+    p.body.position.y = 0.75;
+    p.body.castShadow = true;
+    p.mixer = null;
+  }
+  p.root.add(p.body);
+}
 
-  // Stones: stacked ones on the pile, loose ones where they landed, carried one above the runner
-  const ground = y => (v.GROUND - y) * S;
-  t.stones.forEach((m, i) => {
-    m.material.emissive.setHex(v.glow === i ? 0x996600 : 0x000000);
-    if (i < v.stacked) return m.position.set(toX(v.PILE_X), (i + 0.5) * STONE_H * S, 0);
+function play(p, name, once = false) {
+  const a = p.actions[name];
+  if (!a || p.current === name) return;
+  const prev = p.actions[p.current];
+  a.reset();
+  a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat);
+  a.clampWhenFinished = once;
+  a.fadeIn(0.15).play();
+  prev?.fadeOut(0.15);
+  p.current = name;
+  if (once) p.onceUntil = performance.now() + a.getClip().duration * 1000;
+}
+
+// One-shot animation (throw, dance) requested by game.js.
+export function action(role, name) {
+  const p = w?.players[role];
+  if (p) play(p, name, true);
+}
+
+// Name tag above a player's head.
+function setLabel(p, text) {
+  if (p.labelText === text) return;
+  p.labelText = text;
+  if (p.label) p.root.remove(p.label);
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.font = 'bold 34px "Baloo 2", sans-serif';
+  const tw = x.measureText(text).width + 24;
+  x.fillStyle = '#000a';
+  x.beginPath(); x.roundRect(128 - tw / 2, 8, tw, 48, 14); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText(text, 128, 44);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  p.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+  p.label.scale.set(1.6, 0.4, 1);
+  p.label.position.y = 2.1;
+  p.root.add(p.label);
+}
+
+function placePlayer(p, s, dt, faceTo) {
+  p.root.visible = !!s;
+  if (!s) return;
+  if (p.team !== s.team) dress(p, s.team);
+  setLabel(p, s.name);
+  p.root.position.set(s.x, s.y, s.z);
+  const moved = Math.hypot(s.x - p.last.x, s.z - p.last.z);
+  if (moved > 0.002) p.root.rotation.y = Math.atan2(s.x - p.last.x, s.z - p.last.z); // face where we walk
+  else if (faceTo) p.root.rotation.y = Math.atan2(faceTo.x - s.x, faceTo.z - s.z);
+  p.last.set(s.x, s.y, s.z);
+  if (!(p.onceUntil > performance.now())) play(p, s.y > 0.05 ? 'Jump' : moved / dt > 0.5 ? 'Running' : 'Idle');
+  p.mixer?.update(dt);
+}
+
+// Draw one frame. v comes from game.js viewState().
+export function render(v, dt) {
+  const { renderer, camera } = w;
+  const r = renderer.domElement.getBoundingClientRect();
+  if (renderer.domElement.width !== Math.round(r.width * renderer.getPixelRatio())) {
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height;
+    camera.updateProjectionMatrix();
+  }
+
+  // Stones: stacked on the pile, lying where they landed, or carried above the runner's head
+  w.stones.forEach((m, i) => {
+    m.material.emissive.setHex(v.glow === i ? 0xaa7700 : 0x000000);
+    m.visible = true;
+    if (i < v.stacked) return m.position.set(PILE.x, (i + 0.5) * STONE_H, PILE.z);
     const s = v.loose.find(o => o.i === i);
-    if (s) return m.position.set(toX(s.x), ground(s.y), 0.6 * Math.sin(i * 2.3)); // spread a little in depth
-    if (v.carry === i) return m.position.set(toX(v.runner.x), 1.55 + v.runner.y * S, 0);
+    if (s) return m.position.set(s.x, s.y + STONE_H / 2, s.z);
+    if (v.carry === i && v.attacker) return m.position.set(v.attacker.x, v.attacker.y + 1.75, v.attacker.z);
+    m.visible = false;
   });
 
-  t.chars.attacker.visible = !!v.attacker;
-  if (v.attacker) placeChar(t, t.chars.attacker, v.attacker.team, v.attacker.x, v.attacker.lift, true, v.attacker.team === 0);
-  placeChar(t, t.chars.defender, v.defender.team, v.defender.x, 0, false, v.defender.team === 0);
+  placePlayer(w.players.attacker, v.attacker, dt, PILE);
+  placePlayer(w.players.defender, v.defender, dt, v.attacker || PILE);
 
-  t.ball.visible = !!v.ball;
-  if (v.ball) t.ball.position.set(toX(v.ball.x), ground(v.ball.y), 0);
-  t.target.visible = !!v.ball?.target;
-  if (v.ball?.target) t.target.position.set(toX(v.ball.target), 0.02, 0);
-  t.dots.forEach((d, k) => { d.visible = !!v.aim[k]; if (v.aim[k]) d.position.set(toX(v.aim[k].x), ground(v.aim[k].y), 0); });
+  w.ball.visible = !!v.ball;
+  if (v.ball) w.ball.position.set(v.ball.x, v.ball.y, v.ball.z);
+  w.target.visible = !!v.ball?.target;
+  if (v.ball?.target) w.target.position.set(v.ball.target.x, 0.02, v.ball.target.z);
+  w.dots.forEach((d, k) => { d.visible = !!v.aim[k]; if (v.aim[k]) d.position.set(v.aim[k].x, v.aim[k].y, v.aim[k].z); });
 
-  // Camera: follows the runner during rebuild, otherwise frames the whole field
-  const focus = v.runner ? toX(v.runner.x) : 0;
-  t.camX += (focus * 0.6 - t.camX) * 0.05;
-  t.camera.position.set(t.camX, v.runner ? 2.4 : 3, v.runner ? 6.2 : 8.2);
-  t.camera.lookAt(t.camX, 0.7, 0);
-  t.renderer.render(t.scene, t.camera);
+  // Camera: behind the thrower while aiming; during the rebuild, a chase camera on "my" player
+  // (online) or framing both runner and defender (one laptop).
+  let pos, look;
+  if (v.phase === 'aim') {
+    pos = new THREE.Vector3(THROW_POS.x - 3.5, 3.4, THROW_POS.z + 2.6); // over the thrower's shoulder
+    look = new THREE.Vector3(PILE.x - 1.5, 0.6, PILE.z);
+  } else {
+    const me = v.follow && v[v.follow];
+    const a = v.attacker || PILE, d = v.defender;
+    const c = me ? { x: me.x, z: me.z } : { x: (a.x + d.x) / 2, z: (a.z + d.z) / 2 };
+    const spread = me ? 0 : Math.hypot(a.x - d.x, a.z - d.z);
+    pos = new THREE.Vector3(c.x, 6 + spread * 0.35, c.z + 8 + spread * 0.45);
+    look = new THREE.Vector3(c.x, 0.5, c.z);
+  }
+  w.camPos.lerp(pos, Math.min(1, dt * 4));
+  w.camLook.lerp(look, Math.min(1, dt * 4));
+  camera.position.copy(w.camPos);
+  camera.lookAt(w.camLook);
+  renderer.render(w.scene, camera);
 }
 
-// Screen point → game x on the ground (for the defender's click in 3D).
-export function groundX(canvas, clientX, clientY) {
-  if (!three) return null;
-  const r = canvas.getBoundingClientRect();
-  three.ray.setFromCamera(new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), three.camera);
-  const hit = three.ray.intersectObject(three.ground)[0];
-  return hit ? hit.point.x / S + 480 : null;
+// Screen point → spot on the ground (for the defender's throw).
+export function groundPoint(clientX, clientY) {
+  const r = w.renderer.domElement.getBoundingClientRect();
+  w.ray.setFromCamera(new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), w.camera);
+  const hit = w.ray.intersectObject(w.ground)[0];
+  return hit ? { x: hit.point.x, z: hit.point.z } : null;
 }

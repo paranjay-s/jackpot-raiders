@@ -1,49 +1,42 @@
-// The match: THROW phase (slingshot at the pile) and REBUILD phase
-// (attacker restacks the stones while a defender throws the ball at them).
+// The match logic: THROW phase (slingshot at the pile) and REBUILD phase (the runner walks
+// around the 3D ground restacking stones while a defender chases and throws the ball).
+// Drawing is in view3d.js. Online: the host runs this logic; guests send inputs and draw the state.
 import { $, show, banner } from './ui.js';
 import { sfx, play } from './audio.js';
-const groundX = (...a) => view3d?.groundX(...a);
 import { net, send, connectedIds } from './net.js';
-import { STONES, REBUILD_SECONDS, MEMES, stoneWidth, STONE_H, canPick, stepBall, lobVelocity, hitsRect, nextAlive } from './rules.js';
-
-const W = 960, H = 540, GROUND = 470, PILE_X = 520, THROW_X = 110, DEF_X = 870;
-const PILE_RECT = { x: PILE_X - 50, y: GROUND - STONES * STONE_H, w: 100, h: STONES * STONE_H };
-const STONE_COLORS = ['#8d6e63', '#a1887f', '#795548', '#bcaaa4', '#6d4c41', '#d7ccc8', '#5d4037'];
-const img = src => Object.assign(new Image(), { src });
-const ART = { field: img('assets/field.webp'), chars: [img('assets/red.webp'), img('assets/blue.webp')] };
-const FACES_RIGHT = [true, false]; // red boy faces right, blue girl faces left in the art
+import * as view from './view3d.js';
+import { STONES, REBUILD_SECONDS, MEMES, STONE_H, PILE, THROW_POS, DEF_START, RUN_SPEED, DEF_SPEED, JUMP_SPEED,
+  canPick, stepBall, lobVelocity, aimVelocity, hitsPile, hitsPlayer, flatDist, clampToField, nextAlive } from './rules.js';
 
 let g = null; // the current match
 
-// 3D view loads separately; if it fails (old browser, no WebGL, offline CDN) the 2D view is used.
-let view3d = null;
-import('./view3d.js').then(m => { view3d = m; }).catch(() => {});
-export const use3d = () => !!view3d && localStorage.getItem('sitolia-2d') !== '1';
-
-// ---------- Setup ----------
 // mode: 'local' (one laptop), 'host' (runs the game, sends state) or 'guest' (sends inputs, draws state).
 // Each team has players (names) and ids (who controls them online; 'local' for one-laptop play).
 export function startMatch(teams, target, onEnd, mode = 'local') {
   g = {
-    mode, myKeys: {}, lastSync: 0,
+    mode, target, onEnd, myKeys: {}, lastSync: 0,
     teams: teams.map(t => ({ name: t.name, players: t.players, ids: t.ids, score: 0, turn: 0, defTurn: 0 })),
-    target, onEnd, attack: 0, phase: 'aim', thrown: 0,
-    ball: null, drag: null, stacked: STONES, loose: [], keys: {},
-    runner: null, outs: new Set(), defCooldown: 0, rebuildEnd: 0, caption: '', over: false,
+    attack: 0, phase: 'aim', thrown: 0, ball: null, drag: null, stacked: STONES, loose: [],
+    runner: null, def: { ...DEF_START, y: 0 }, runKeys: {}, defKeys: {},
+    outs: new Set(), defCooldown: 0, rebuildEnd: 0, caption: '', over: false,
   };
   show('game');
+  view.init($('field'));
   bindInputs();
   if (mode === 'guest') net.onMsg = fromHost;
   if (mode === 'host') net.onMsg = (m, from) => { if (m.t === 'input') applyInput(m.a, from); };
   if (mode !== 'guest') { newAttack(0, MEMES.start); fx('start'); }
+  hud();
   let last = performance.now();
   const match = g;
   requestAnimationFrame(function loop(now) {
     if (match !== g) return; // a new match started; stop this loop
-    if (match.mode !== 'guest') update(Math.min(0.033, (now - last) / 1000), now);
-    if (match.mode === 'host' && now - match.lastSync > 40) { match.lastSync = now; send({ t: 'state', s: snapshot() }); }
+    const dt = Math.min(0.033, (now - last) / 1000);
     last = now;
-    draw(now);
+    if (match.mode !== 'guest') update(dt, now);
+    if (match.mode === 'host' && now - match.lastSync > 40) { match.lastSync = now; send({ t: 'state', s: snapshot() }); }
+    view.render(viewState(now), dt);
+    timer(now);
     requestAnimationFrame(loop);
   });
 }
@@ -52,58 +45,65 @@ const attackTeam = () => g.teams[g.attack];
 const defendTeam = () => g.teams[1 - g.attack];
 const thrower = () => attackTeam().turn % attackTeam().players.length;
 const defender = () => defendTeam().defTurn % defendTeam().players.length;
-
-// Who may control a role: the player with that id, or the host standing in for someone who left.
 const throwerId = () => attackTeam().ids[thrower()];
 const runnerId = () => g.runner && attackTeam().ids[g.runner.who];
 const defenderId = () => defendTeam().ids[defender()];
+// I control a role if it's my id, or I'm the host standing in for someone who left, or it's one-laptop play.
 const isMe = id => g.mode === 'local' || id === net.myId || (g.mode === 'host' && id !== 'host' && !connectedIds().includes(id));
 
-// Sound + banner on this screen, and on every guest's screen when hosting.
+// Sound + banner here, and on every guest's screen when hosting.
 function fx(sound, text) {
   if (sound) play(sound);
   if (text) { g.caption = text; banner(text); hud(); }
   if (g.mode === 'host') send({ t: 'fx', sound, text });
 }
-function say(text) { fx(null, text); }
+const say = text => fx(null, text);
 
-// The attacking team gets one throw per player.
 function newAttack(team, text) {
-  g.attack = team;
-  g.thrown = 0;
-  g.phase = 'aim';
-  g.stacked = STONES;
-  g.loose = [];
-  g.ball = null;
-  g.runner = null;
+  Object.assign(g, { attack: team, thrown: 0, phase: 'aim', stacked: STONES, loose: [], ball: null, runner: null,
+    def: { ...DEF_START, y: 0 } });
   say(text);
 }
 
 // ---------- Input ----------
+// Keys: in one-laptop play the runner uses W A S D (+ Space to jump) and the defender uses the ARROW keys.
+// Online, each player uses either set on their own device.
+const RUN_KEYS = { w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'jump' };
+const DEF_KEYS = { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right' };
+
 function bindInputs() {
   const cv = $('field');
-  const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
   cv.onpointerdown = e => {
-    const p = pos(e);
-    if (g.phase === 'aim' && !g.ball && isMe(throwerId())) g.drag = { start: p, now: p };
-    if (g.phase === 'rebuild' && isMe(defenderId())) act({ kind: 'def', x: use3d() ? groundX($('field3d'), e.clientX, e.clientY) ?? p.x : p.x });
+    if (g.phase === 'aim' && !g.ball && isMe(throwerId())) g.drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    if (g.phase === 'rebuild' && isMe(defenderId())) {
+      const p = view.groundPoint(e.clientX, e.clientY);
+      if (p) act({ kind: 'def', x: p.x, z: p.z });
+    }
   };
-  cv.onpointermove = e => { if (g.drag) g.drag.now = pos(e); };
-  cv.onpointerup = () => {
-    if (!g.drag) return;
-    const v = aimVelocity(g.drag);
+  onpointermove = e => { if (g?.drag) { g.drag.dx = e.clientX - g.drag.x; g.drag.dy = e.clientY - g.drag.y; } };
+  onpointerup = () => {
+    if (!g?.drag) return;
+    const { dx, dy } = g.drag;
     g.drag = null;
-    if (Math.hypot(v.vx, v.vy) >= 150) act({ kind: 'throw', ...v }); // a tiny pull is a click, not a throw
+    if (dy > 25) act({ kind: 'throw', dx, dy }); // a tiny pull is a click, not a throw
   };
   const setKey = (e, down) => {
     const k = e.key.toLowerCase();
-    if (!['arrowleft', 'arrowright', 'arrowup', 'a', 'd', 'w', ' '].includes(k) || g?.myKeys[k] === down) return;
-    if (e.target.tagName !== 'INPUT') e.preventDefault();
+    if (!(k in RUN_KEYS || k in DEF_KEYS) || e.target.tagName === 'INPUT') return;
+    e.preventDefault();
+    if (g.myKeys[k] === down) return;
     g.myKeys[k] = down;
-    if (g.phase === 'rebuild' && isMe(runnerId())) act({ kind: 'keys', keys: { ...g.myKeys } });
+    if (g.phase === 'rebuild') act({ kind: 'keys', keys: { ...g.myKeys } });
   };
   onkeydown = e => g && setKey(e, true);
   onkeyup = e => g && setKey(e, false);
+}
+
+// Turn pressed keys into directions, using one key set or both.
+function dirs(keys, ...maps) {
+  const d = {};
+  for (const m of maps) for (const k in m) if (keys[k]) d[m[k]] = true;
+  return d;
 }
 
 // A player action. Guests send it to the host; the host (or local play) applies it.
@@ -116,48 +116,27 @@ function act(a) {
 function applyInput(a, from) {
   const ok = id => g.mode === 'local' || from === id || (from === 'host' && isMe(id));
   if (a.kind === 'throw' && g.phase === 'aim' && !g.ball && ok(throwerId())) {
-    const v = aimVelocity({ start: { x: 0, y: 0 }, now: { x: -(+a.vx || 0) / 6, y: -(+a.vy || 0) / 6 } }); // re-clamps speed
-    g.ball = { x: THROW_X + 30, y: GROUND - 90, ...v, from: 'attack' };
+    g.ball = { x: THROW_POS.x + 0.4, y: 1.2, z: THROW_POS.z, ...aimVelocity(+a.dx || 0, +a.dy || 0), from: 'attack' };
+    view.action('attacker', 'Punch');
     sfx.throw();
   }
-  if (a.kind === 'def' && g.phase === 'rebuild' && ok(defenderId())) defenderThrow(+a.x || 0);
-  if (a.kind === 'keys' && g.phase === 'rebuild' && ok(runnerId())) g.keys = { ...a.keys };
-}
-
-// ---------- Online sync ----------
-function snapshot() {
-  const { phase, attack, thrown, stacked, loose, ball, runner, caption, over } = g;
-  return { phase, attack, thrown, stacked, loose, ball, runner, caption, over, outs: [...g.outs],
-    rebuildLeft: g.rebuildEnd - performance.now(), teams: g.teams.map(({ score, turn, defTurn }) => ({ score, turn, defTurn })) };
-}
-
-function fromHost(m) {
-  if (m.t === 'state') {
-    const { teams, outs, rebuildLeft, ...rest } = m.s;
-    Object.assign(g, rest, { outs: new Set(outs), rebuildEnd: performance.now() + rebuildLeft });
-    teams.forEach((t, i) => Object.assign(g.teams[i], t));
-    if (performance.now() - (g.lastHudAt || 0) > 250) { g.lastHudAt = performance.now(); hud(); }
+  if (a.kind === 'def' && g.phase === 'rebuild' && ok(defenderId())) defenderThrow(+a.x || 0, +a.z || 0);
+  if (a.kind === 'keys' && g.phase === 'rebuild') {
+    const local = g.mode === 'local';
+    if (ok(runnerId())) g.runKeys = dirs(a.keys, RUN_KEYS, ...(local ? [] : [DEF_KEYS]));
+    if (ok(defenderId())) g.defKeys = dirs(a.keys, DEF_KEYS, ...(local ? [] : [RUN_KEYS]));
   }
-  if (m.t === 'fx') { if (m.sound) play(m.sound); if (m.text) { g.caption = m.text; banner(m.text); hud(); } }
-  if (m.t === 'end') g.onEnd(g.teams[m.team]);
 }
 
-// Slingshot: pull back, the ball flies the opposite way. Longer pull = faster.
-function aimVelocity(d) {
-  let vx = (d.start.x - d.now.x) * 6, vy = (d.start.y - d.now.y) * 6;
-  const speed = Math.hypot(vx, vy), max = 1100;
-  if (speed > max) { vx *= max / speed; vy *= max / speed; }
-  return { vx, vy };
-}
-
-function defenderThrow(tx) {
+function defenderThrow(x, z) {
   const now = performance.now();
   if (g.ball || now < g.defCooldown) return;
-  g.defCooldown = now + 1100;
-  tx = Math.max(40, Math.min(W - 160, tx));
-  const x0 = DEF_X - 30, y0 = GROUND - 100;
-  g.ball = { x: x0, y: y0, ...lobVelocity(x0, y0, tx, GROUND, 0.85), from: 'defend', target: tx };
-  defendTeam().defTurn++; // next defender throws next time
+  g.defCooldown = now + 1000;
+  const from = { x: g.def.x, y: 1.3, z: g.def.z }, to = { x, y: 0, z };
+  const t = Math.max(0.5, Math.min(1.1, flatDist(from, to) / 9));
+  g.ball = { ...from, ...lobVelocity(from, to, t), from: 'defend', target: { x, z } };
+  defendTeam().defTurn++; // the next defender throws next time
+  view.action('defender', 'Punch');
   sfx.throw();
   hud();
 }
@@ -166,24 +145,30 @@ function defenderThrow(tx) {
 function update(dt, now) {
   if (g.over) return;
   updateBall(dt);
-  for (const s of g.loose) { // scattered stones fall and slide to a stop
-    if (s.resting) continue;
-    stepBall(s, dt);
-    if (s.y >= GROUND - STONE_H / 2) { s.y = GROUND - STONE_H / 2; s.resting = true; } // landed
-  }
-  if (g.phase === 'rebuild') updateRunner(dt, now);
+  for (const s of g.loose) if (!s.resting) { stepBall(s, dt); if (s.y <= 0) { s.y = 0; s.resting = true; } }
+  if (g.phase === 'rebuild') { updateRunner(dt, now); move(g.def, g.defKeys, DEF_SPEED, dt); }
+}
+
+// Move a player on the ground with up/down/left/right (+ jump for the runner).
+function move(p, d, speed, dt) {
+  const vx = (d.right ? 1 : 0) - (d.left ? 1 : 0), vz = (d.down ? 1 : 0) - (d.up ? 1 : 0);
+  const len = Math.hypot(vx, vz) || 1;
+  p.x += vx / len * speed * dt;
+  p.z += vz / len * speed * dt;
+  clampToField(p);
+  if (d.jump && p.y === 0 && p.vy !== undefined) p.vy = JUMP_SPEED;
+  if (p.vy !== undefined) { p.vy -= 14 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) p.vy = 0; }
 }
 
 function updateBall(dt) {
   const b = g.ball;
   if (!b) return;
   stepBall(b, dt);
-  if (b.from === 'attack' && g.stacked === STONES && hitsRect(b.x, b.y, PILE_RECT, 10)) return pileHit();
-  if (b.from === 'defend' && g.runner && hitsRect(b.x, b.y, runnerRect(), 10)) return runnerOut();
-  if (b.y > GROUND || b.x > W + 40 || b.x < -40) {
+  if (b.from === 'attack' && g.stacked === STONES && hitsPile(b, STONES)) return pileHit();
+  if (b.from === 'defend' && g.runner && hitsPlayer(b, g.runner)) return runnerOut();
+  if (b.y < 0 || Math.abs(b.x) > 14 || Math.abs(b.z) > 10) {
     g.ball = null;
-    if (b.from === 'attack') miss();
-    else sfx.bounce();
+    if (b.from === 'attack') miss(); else sfx.bounce();
   }
 }
 
@@ -199,40 +184,30 @@ function pileHit() {
   g.ball = null;
   fx('crash');
   setTimeout(() => fx('hit'), 500);
-  // Every stone flies to its own random spot on the field (shuffled slots, so they don't overlap).
-  const slots = [230, 300, 370, 640, 710, 780, 430].sort(() => Math.random() - 0.5);
+  // Every stone flies to its own random spot 2–5 m around the pile.
   g.loose = Array.from({ length: STONES }, (_, i) => {
-    const y = GROUND - (i + 0.5) * STONE_H;
-    return { i, x: PILE_X, y, ...lobVelocity(PILE_X, y, slots[i], GROUND - STONE_H / 2, 0.7 + Math.random() * 0.3), resting: false };
+    const a = (i / STONES) * Math.PI * 2 + Math.random() * 0.6, r = 2 + Math.random() * 3;
+    const from = { x: PILE.x, y: (i + 0.5) * STONE_H, z: PILE.z };
+    return { i, ...from, ...lobVelocity(from, { x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r * 0.8 }, 0.7 + Math.random() * 0.3), resting: false };
   });
   g.stacked = 0;
   g.phase = 'rebuild';
   g.outs = new Set();
-  g.runner = { who: thrower(), x: THROW_X, y: 0, vy: 0, carry: null };
-  g.keys = {};
+  g.runner = { who: thrower(), ...THROW_POS, y: 0, vy: 0, carry: null };
+  g.runKeys = {};
+  g.defKeys = {};
   attackTeam().turn++;
   g.rebuildEnd = performance.now() + REBUILD_SECONDS * 1000;
   say(MEMES.hit);
 }
 
-function runnerRect() {
-  const r = g.runner;
-  return { x: r.x - 22, y: GROUND - r.y - 95, w: 44, h: 95 };
-}
-
 function updateRunner(dt, now) {
-  const r = g.runner, k = g.keys;
-  const dir = (k.arrowright || k.d ? 1 : 0) - (k.arrowleft || k.a ? 1 : 0);
-  r.x = Math.max(30, Math.min(W - 140, r.x + dir * 280 * dt));
-  if ((k.arrowup || k.w || k[' ']) && r.y === 0) r.vy = 560; // jump
-  r.vy -= 1500 * dt;
-  r.y = Math.max(0, r.y + r.vy * dt);
-  if (r.y === 0) r.vy = 0;
-
-  if (!r.carry) { // pick up the next stone in order when touching it
-    const s = g.loose.find(s => canPick(s.i, g.stacked) && s.resting && Math.abs(s.x - r.x) < 35);
-    if (s && r.y < 30) { r.carry = s; g.loose = g.loose.filter(o => o !== s); sfx.pick(); }
-  } else if (Math.abs(r.x - PILE_X) < 40) { // drop it on the pile
+  const r = g.runner;
+  move(r, g.runKeys, RUN_SPEED, dt);
+  if (r.carry === null) { // pick up the next stone in order when standing on it
+    const s = g.loose.find(s => canPick(s.i, g.stacked) && s.resting && flatDist(s, r) < 0.6);
+    if (s && r.y < 0.3) { r.carry = s.i; g.loose = g.loose.filter(o => o !== s); sfx.pick(); }
+  } else if (flatDist(r, PILE) < 0.8) { // drop it on the pile
     r.carry = null;
     g.stacked++;
     sfx.place();
@@ -245,12 +220,12 @@ function runnerOut() {
   g.ball = null;
   const r = g.runner;
   fx('out');
-  if (r.carry) { g.loose.push({ ...r.carry, x: r.x, y: GROUND - 60, vx: 0, vy: 0, resting: false }); }
+  if (r.carry !== null) g.loose.push({ i: r.carry, x: r.x, y: 1, z: r.z, vx: 0, vy: 0, vz: 0, resting: false });
   g.outs.add(r.who);
   const next = nextAlive(attackTeam().players.length, r.who, g.outs);
   if (next === null) return newAttack(1 - g.attack, `${MEMES.fail} ${MEMES.switch}`);
-  g.runner = { who: next, x: THROW_X, y: 0, vy: 0, carry: null };
-  g.keys = {};
+  g.runner = { who: next, ...THROW_POS, y: 0, vy: 0, carry: null };
+  g.runKeys = {};
   say(`${MEMES.out} ${attackTeam().players[next]}, your turn!`);
 }
 
@@ -261,14 +236,65 @@ function pileDone() {
   setTimeout(() => fx('cheer'), 300);
   if (t.score >= g.target) {
     g.over = true;
-    hud();
-    setTimeout(() => { fx('win'); if (g.mode === 'host') send({ t: 'end', team: g.attack }); g.onEnd(t); }, 1200);
+    view.action('attacker', 'Dance');
+    setTimeout(() => { fx('win'); if (g.mode === 'host') send({ t: 'end', team: g.attack }); g.onEnd(t); }, 1500);
     return say(`${MEMES.win} ${t.name}`);
   }
   newAttack(g.attack, MEMES.sitolia + ' Throw again!');
 }
 
-// ---------- HUD (HTML around the canvas) ----------
+// ---------- Online sync ----------
+function snapshot() {
+  const { phase, attack, thrown, stacked, loose, ball, runner, def, caption, over } = g;
+  return { phase, attack, thrown, stacked, loose, ball, runner, def, caption, over, outs: [...g.outs],
+    rebuildLeft: g.rebuildEnd - performance.now(), teams: g.teams.map(({ score, turn, defTurn }) => ({ score, turn, defTurn })) };
+}
+
+function fromHost(m) {
+  if (m.t === 'state') {
+    const { teams, outs, rebuildLeft, ...rest } = m.s;
+    const changed = rest.phase !== g.phase || rest.runner?.who !== g.runner?.who || rest.attack !== g.attack;
+    Object.assign(g, rest, { outs: new Set(outs), rebuildEnd: performance.now() + rebuildLeft });
+    teams.forEach((t, i) => Object.assign(g.teams[i], t));
+    if (changed) hud();
+  }
+  if (m.t === 'fx') { if (m.sound) play(m.sound); if (m.text) { g.caption = m.text; banner(m.text); hud(); } }
+  if (m.t === 'end') g.onEnd(g.teams[m.team]);
+}
+
+// ---------- What the 3D view needs this frame ----------
+function viewState() {
+  const at = g.attack, a = attackTeam(), d = defendTeam();
+  const runner = g.runner;
+  let aim = [];
+  if (g.drag) { // dotted path of where the ball would fly if released now
+    const p = { x: THROW_POS.x + 0.4, y: 1.2, z: THROW_POS.z, ...aimVelocity(g.drag.dx, g.drag.dy) };
+    for (let k = 0; k < 30 && p.y > 0; k++) { for (let s = 0; s < 4; s++) stepBall(p, 0.012); aim.push({ x: p.x, y: p.y, z: p.z }); }
+  }
+  const meRole = g.phase === 'rebuild' ? (isMe(runnerId()) && g.mode !== 'local' ? 'attacker' : isMe(defenderId()) && g.mode !== 'local' ? 'defender' : null) : null;
+  return {
+    phase: g.phase, stacked: g.stacked, loose: g.loose, ball: g.ball, aim, carry: runner?.carry ?? null, glow: g.phase === 'rebuild' ? g.stacked : -1,
+    attacker: runner ? { team: at, x: runner.x, y: runner.y, z: runner.z, name: a.players[runner.who] }
+      : g.phase === 'aim' ? { team: at, ...THROW_POS, y: 0, name: a.players[thrower()] } : null,
+    defender: { team: 1 - at, x: g.def.x, y: 0, z: g.def.z, name: d.players[defender()] },
+    follow: meRole,
+  };
+}
+
+// ---------- HUD (HTML around the 3D view) ----------
+function timer(now) {
+  const show = g.phase === 'rebuild' && !g.over;
+  $('timer').hidden = !show;
+  if (!show) return;
+  const left = Math.max(0, (g.rebuildEnd - now) / 1000);
+  $('timer-fill').style.width = left / REBUILD_SECONDS * 100 + '%';
+  $('timer-fill').classList.toggle('low', left < 10);
+  $('timer-text').textContent = `🧱 Rebuild: ${g.stacked}/${STONES} stones · ${Math.ceil(left)}s`;
+  if (Math.floor(now / 500) !== g.lastHud) { g.lastHud = Math.floor(now / 500); hud(); }
+}
+
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // player names are user input
+
 function hud() {
   g.teams.forEach((t, i) => {
     $(`name${i}`).textContent = t.name;
@@ -278,107 +304,16 @@ function hud() {
       const active = g.phase === 'aim' ? i === g.attack && j === thrower()
         : i === g.attack ? g.runner?.who === j : j === defender();
       const out = i === g.attack && g.phase === 'rebuild' && g.outs.has(j);
-      return `<li class="${active ? 'active' : ''} ${out ? 'out' : ''}">${escapeHtml(p)}${out ? ' ❌' : ''}</li>`;
+      return `<li class="${active ? 'active' : ''} ${out ? 'out' : ''}">${esc(p)}${out ? ' ❌' : ''}</li>`;
     }).join('');
   });
-  const a = attackTeam().players;
   const you = id => (g.mode !== 'local' && id === net.myId ? ' <span class="you">YOU!</span>' : '');
+  const a = attackTeam().players, local = g.mode === 'local';
   $('turn').innerHTML = g.phase === 'aim'
-    ? `🎯 <b>${escapeHtml(a[thrower()])}</b>${you(throwerId())} (${escapeHtml(attackTeam().name)}): drag back & release to throw at the Sitolia!`
-    : `🧱 <b>${escapeHtml(a[g.runner.who])}</b>${you(runnerId())}: ← → move, ↑ jump, stack biggest first! &nbsp; 🔵 <b>${escapeHtml(defendTeam().players[defender()])}</b>${you(defenderId())}: CLICK to throw at them!`;
+    ? `🎯 <b>${esc(a[thrower()])}</b>${you(throwerId())}: click &amp; drag DOWN to pull back, sideways to aim, release to throw!`
+    : `🧱 <b>${esc(a[g.runner.who])}</b>${you(runnerId())}: ${local ? 'W A S D' : 'WASD / arrows'} to run, Space jump, stack biggest first! &nbsp;
+       🔵 <b>${esc(defendTeam().players[defender()])}</b>${you(defenderId())}: ${local ? 'ARROWS' : 'keys'} to move, CLICK the ground to throw!`;
   $('caption').textContent = g.caption;
-}
-
-const escapeHtml = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); // player names are user input
-
-// ---------- Drawing (canvas) ----------
-function drawStone(c, i, x, y, glow) {
-  const w = stoneWidth(i);
-  c.fillStyle = STONE_COLORS[i];
-  if (glow) { c.shadowColor = '#ffeb3b'; c.shadowBlur = 20; }
-  c.beginPath();
-  c.roundRect(x - w / 2, y - STONE_H / 2, w, STONE_H - 1, 6);
-  c.fill();
-  c.shadowBlur = 0;
-  c.strokeStyle = '#0005';
-  c.stroke();
-}
-
-function drawChar(c, team, x, lift, faceRight, label) {
-  const im = ART.chars[team], h = 135, w = 110, y = GROUND - h - lift;
-  c.save();
-  if (faceRight !== FACES_RIGHT[team]) { c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }
-  c.drawImage(im, x - w / 2, y, w, h);
-  c.restore();
-  c.fillStyle = '#000a';
-  c.font = '15px "Baloo 2", sans-serif';
-  const tw = c.measureText(label).width + 12;
-  c.fillRect(x - tw / 2, y - 22, tw, 20);
-  c.fillStyle = '#fff';
-  c.textAlign = 'center';
-  c.fillText(label, x, y - 7);
-}
-
-// Dotted aim path: where the ball would fly if released now.
-function aimPath() {
-  if (!g.drag) return [];
-  const p = { x: THROW_X + 30, y: GROUND - 90, ...aimVelocity(g.drag) }, pts = [];
-  for (let k = 0; k < 30; k++) { for (let s = 0; s < 4; s++) stepBall(p, 0.012); pts.push({ x: p.x, y: p.y }); }
-  return pts;
-}
-
-function draw(now) {
-  const c = $('field').getContext('2d');
-  $('field3d').hidden = !use3d();
-  if (use3d()) {
-    const at = g.attack;
-    view3d.render3d($('field3d'), {
-      GROUND, PILE_X, stacked: g.stacked, loose: g.loose, ball: g.ball, aim: aimPath(),
-      glow: g.phase === 'rebuild' ? g.stacked : -1, carry: g.runner?.carry?.i, runner: g.runner,
-      attacker: g.runner ? { team: at, x: g.runner.x, lift: g.runner.y } : g.phase === 'aim' ? { team: at, x: THROW_X, lift: 0 } : null,
-      defender: { team: 1 - at, x: DEF_X },
-    });
-    c.clearRect(0, 0, W, H); // the 2D canvas stays on top for input + the timer
-    drawTimer(c, now);
-    return;
-  }
-  c.drawImage(ART.field, 0, 0, W, H);
-
-  // Pile
-  for (let i = 0; i < g.stacked; i++) drawStone(c, i, PILE_X, GROUND - (i + 0.5) * STONE_H, false);
-  if (g.phase === 'rebuild') { c.strokeStyle = '#ffeb3b'; c.setLineDash([6, 6]); c.strokeRect(PILE_X - 55, GROUND - STONES * STONE_H - 5, 110, STONES * STONE_H + 5); c.setLineDash([]); }
-  for (const s of g.loose) drawStone(c, s.i, s.x, s.y, g.phase === 'rebuild' && s.i === g.stacked);
-
-  // Players
-  const at = g.attack, a = attackTeam(), d = defendTeam();
-  if (g.phase === 'aim') drawChar(c, at, THROW_X, 0, true, a.players[thrower()]);
-  if (g.runner) {
-    drawChar(c, at, g.runner.x, g.runner.y, true, a.players[g.runner.who]);
-    if (g.runner.carry) drawStone(c, g.runner.carry.i, g.runner.x, GROUND - g.runner.y - 120, true);
-  }
-  drawChar(c, 1 - at, DEF_X, 0, false, d.players[defender()]);
-
-  // Aim preview: dotted path of where the ball would go
-  c.fillStyle = '#fff';
-  aimPath().forEach((p, k) => { c.beginPath(); c.arc(p.x, p.y, 4 - k * 0.1, 0, 7); c.fill(); });
-  // Ball (+ landing shadow for defender throws)
-  if (g.ball) {
-    if (g.ball.target) { c.fillStyle = '#f008'; c.beginPath(); c.ellipse(g.ball.target, GROUND, 22, 6, 0, 0, 7); c.fill(); }
-    c.fillStyle = '#c6ff00'; c.strokeStyle = '#333';
-    c.beginPath(); c.arc(g.ball.x, g.ball.y, 10, 0, 7); c.fill(); c.stroke();
-  }
-  drawTimer(c, now);
-}
-
-function drawTimer(c, now) {
-  if (g.phase === 'rebuild' && !g.over) {
-    const left = Math.max(0, (g.rebuildEnd - now) / 1000);
-    c.fillStyle = '#000a'; c.fillRect(W / 2 - 160, 12, 320, 26);
-    c.fillStyle = left < 10 ? '#f44336' : '#ffeb3b'; c.fillRect(W / 2 - 157, 15, 314 * left / REBUILD_SECONDS, 20);
-    c.fillStyle = '#000'; c.font = '16px "Baloo 2", sans-serif'; c.textAlign = 'center';
-    c.fillText(`🧱 Rebuild: ${g.stacked}/${STONES} stones · ${Math.ceil(left)}s`, W / 2, 31);
-  }
-  if (g.phase === 'rebuild' && Math.floor(now / 500) !== g.lastHud) { g.lastHud = Math.floor(now / 500); hud(); }
 }
 
 export const matchState = () => g; // read-only peek, used by the browser test

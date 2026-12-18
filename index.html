@@ -6,6 +6,10 @@
   <title>Sitolia Showdown</title>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;800&family=Bungee&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
 </head>
 <body>
   <button id="mute" class="mute" title="Sound on/off">🔊</button>
@@ -80,12 +84,11 @@
     </div>
     <p id="turn" class="turn"></p>
     <div class="stage">
-      <canvas id="field3d" width="960" height="540"></canvas>
-      <canvas id="field" width="960" height="540"></canvas>
+      <canvas id="field"></canvas>
+      <div id="timer" hidden><div id="timer-fill"></div><span id="timer-text"></span></div>
     </div>
     <p id="caption" class="caption"></p>
     <button class="btn ghost" data-guide="howto">❓ Rules</button>
-    <button id="view-toggle" class="btn ghost">🎮 2D / 3D</button>
     <button id="quit" class="btn ghost">✕ Quit</button>
   </section>
 

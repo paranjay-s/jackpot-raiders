@@ -13,9 +13,12 @@ Local multiplayer Sitolia/Pithu: 2 teams × 2–5 players on one laptop. Throw (
 
 - Online rooms (js/net.js PeerJS star; host runs sim + sends state 25 Hz, guests send inputs; host validates sender owns the role; host substitutes for disconnected players). 4-browser test passed: lobby, teams, throw, guest defender OUT, sync
 
+- FULL 3D (19:45): rules in metres (x,z ground, y up); free movement on the field (runner WASD+Space, defender arrows; online either); throw = drag down/sideways; defender clicks ground (raycast). view3d.js: Three.js via importmap CDN, village of boxes/trees, shadows, CC0 RobotExpressive.glb (Quaternius) animated + team-tinted, name tags, chase camera. Local + 4-player online tests pass.
+- NOT using code from other Lagori games: rules forbid reuse of pre-built projects
+
 ## To do ⏳
 - [ ] Human playtest in Safari (balance: throw power ×6, defender lob 0.85 s, cooldown 1.1 s, rebuild 45 s)
-- 3D view (js/view3d.js, Three.js CDN, lazy): renders the same 2D game state in 3D (stones = cylinders, chars = cut-outs, shadows, follow camera); defender click raycast to ground; 2D/3D toggle; auto-fallback to 2D if 3D fails
+- (old) 3D view (js/view3d.js, Three.js CDN, lazy): renders the same 2D game state in 3D (stones = cylinders, chars = cut-outs, shadows, follow camera); defender click raycast to ground; 2D/3D toggle; auto-fallback to 2D if 3D fails
 - [ ] PPT (must be ready tonight)
 
 ## Not doing ❌

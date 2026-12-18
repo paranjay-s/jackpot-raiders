@@ -1,10 +1,16 @@
-// Pure game rules and math: no screen, no timers. Tested in test.js.
+// Pure game rules and 3D math (metres, y = up): no screen, no timers. Tested in test.js.
 export const MIN_TEAM = 2, MAX_TEAM = 5;
 export const STONES = 7;
 export const REBUILD_SECONDS = 45;
-export const GRAVITY = 900; // pixels per second²
+export const GRAVITY = 9.8;
+export const STONE_H = 0.15;
+export const stoneRadius = i => 0.45 - i * 0.05;   // stone 0 = biggest (bottom)
+export const PILE = { x: 0, z: 0 };
+export const THROW_POS = { x: -7, z: 0 };          // attackers throw from here
+export const DEF_START = { x: 5, z: -2 };
+export const FIELD = { x: 9, z: 5.5 };             // players stay inside ±x, ±z
+export const RUN_SPEED = 4.5, DEF_SPEED = 3.6, JUMP_SPEED = 5;
 
-// Meme captions (shown on screen; matching voice lines live in assets/audio).
 export const MEMES = {
   start: 'Chalo bhai, khel shuru! 🏏',
   hit: 'Sitolia toot gaya! Grout bhar denge! 🧱',
@@ -28,28 +34,35 @@ export function validateTeams(teams) {
   return '';
 }
 
-// Stone 0 is the biggest (bottom), stone 6 the smallest (top).
-export const stoneWidth = i => 100 - i * 11;
-export const STONE_H = 15;
-
-// The pile is complete when all stones are stacked. Only the next stone in order can be placed.
+// Only the next stone in order (biggest first) can be picked up.
 export const canPick = (stoneIndex, stacked) => stoneIndex === stacked;
 
-// One physics step for a ball: gravity pulls it down.
+// One physics step: gravity pulls the ball down.
 export function stepBall(b, dt) {
-  b.vy += GRAVITY * dt;
+  b.vy -= GRAVITY * dt;
   b.x += b.vx * dt;
   b.y += b.vy * dt;
+  b.z += b.vz * dt;
 }
 
-// Velocity to lob a ball from (x0, y0) so it lands at (tx, ty) after t seconds.
-export function lobVelocity(x0, y0, tx, ty, t) {
-  return { vx: (tx - x0) / t, vy: (ty - y0 - 0.5 * GRAVITY * t * t) / t };
+// Velocity to lob a ball from `a` so it reaches `b` after t seconds.
+export const lobVelocity = (a, b, t) => ({
+  vx: (b.x - a.x) / t, vz: (b.z - a.z) / t, vy: (b.y - a.y + 0.5 * GRAVITY * t * t) / t,
+});
+
+// Slingshot: drag on screen (pixels). Pull DOWN = power forward (+x), sideways = aim left/right.
+export function aimVelocity(dx, dy) {
+  const pull = Math.max(0, Math.min(260, dy));
+  return { vx: pull * 0.055, vy: pull * 0.012, vz: Math.max(-4, Math.min(4, -dx * 0.03)) };
 }
 
-// Is point (x, y) inside the rectangle {x, y, w, h} grown by r (the ball radius)?
-export const hitsRect = (x, y, rect, r = 0) =>
-  x > rect.x - r && x < rect.x + rect.w + r && y > rect.y - r && y < rect.y + rect.h + r;
+export const flatDist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const hitsPile = (b, stacked) => flatDist(b, PILE) < stoneRadius(0) + 0.1 && b.y < stacked * STONE_H + 0.1;
+export const hitsPlayer = (b, p) => flatDist(b, p) < 0.45 && b.y > p.y - 0.1 && b.y < p.y + 1.7;
+export const clampToField = p => {
+  p.x = Math.max(-FIELD.x, Math.min(FIELD.x, p.x));
+  p.z = Math.max(-FIELD.z, Math.min(FIELD.z, p.z));
+};
 
 // Next player index after `i` who is not out (null if everyone is out).
 export function nextAlive(count, i, outs) {
