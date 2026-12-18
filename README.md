@@ -6,9 +6,9 @@
 
 | ▶ **Play now** | 🎞️ **Pitch deck** | 🎬 **Demo video** |
 |---|---|---|
-| **https://jackpot-raiders.vercel.app** | [Interactive deck](https://claude.ai/artifact/RXuc84UqoSADnhnfusEijG) · [same deck on Vercel](https://jackpot-raiders.vercel.app/deck/) | [5 devices, one room (mp4)](assets/demo.mp4) |
+| **https://jackpot-raiders.vercel.app** | [Interactive deck](https://claude.ai/artifact/RXuc84UqoSADnhnfusEijG) · [same deck on Vercel](https://jackpot-raiders.vercel.app/deck/) | [▶ Watch: 5 devices, one room](https://jackpot-raiders.vercel.app/assets/demo.mp4) |
 
-*Built solo for **BUILD YOUR SAGA** (AWS Student Builder Group, IIPS DAVV), Dec 2026.*
+*Built solo by **Paranjay Sharma** for **BUILD YOUR SAGA** (AWS Student Builder Group, IIPS DAVV), Dec 2026.*
 
 *One room, 5 players, recorded at the same time. Top: Chromium desktop (host) · Chromium (Brave/Edge engine) · Safari engine (WebKit). Bottom: iPhone 13 · Android Pixel 7, both sideways. Automated browsers on one Mac, not real phones.*
 
