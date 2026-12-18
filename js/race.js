@@ -19,8 +19,8 @@ export function startRace(next) {
 
   $('track').innerHTML = RACERS.map((r, i) => `
     <div class="lane-row">
-      <button class="btn pick" data-i="${i}">${r.emoji} ${r.name}</button>
-      <div class="road"><span class="runner" id="runner${i}">${r.emoji}<i id="rank${i}"></i></span></div>
+      <button class="btn pick" data-i="${i}"><img src="${r.img}" alt="">${r.name}</button>
+      <div class="road"><span class="runner" id="runner${i}"><img src="${r.img}" alt="${r.name}"><i id="rank${i}"></i></span></div>
     </div>`).join('');
   document.querySelectorAll('.pick').forEach(b => { b.onclick = () => begin(+b.dataset.i); });
   $('boost').onclick = boost;

@@ -154,5 +154,17 @@ h2 { margin: 4px 0 12px; }
 @media (max-width: 600px) { h1 { font-size: 2.2rem; } .banner { font-size: 2.4rem; } #wheel { transform: scale(.85); }
   .lane-row .btn { width: 84px; font-size: .75rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
-.runner { transform: scaleX(-1); } /* emojis face left; flip so racers run toward the finish */
-.runner i { transform: scaleX(-1); }
+
+/* ---------- AI-generated character art (assets/) ---------- */
+body { background: linear-gradient(#0008, #000a), url(assets/arena.webp) center / cover fixed; }
+.hero { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+.hero img { height: 150px; filter: drop-shadow(0 6px 6px #0009); animation: bob 2s ease-in-out infinite; }
+.hero .hero-boss { height: 190px; animation-delay: .5s; }
+.vs { font-size: 2.4rem; color: #ff5b5b; align-self: center; animation: pop 1s infinite; }
+.lane-row .btn img { height: 22px; vertical-align: middle; margin-right: 4px; }
+.road { height: 60px; }
+.runner { top: -4px; }
+.runner img { height: 62px; filter: drop-shadow(0 4px 3px #0008); }
+img.boss-body { height: 170px; filter: drop-shadow(0 8px 8px #000a); }
+.unit img { height: 54px; margin: 0 -8px; filter: drop-shadow(0 3px 2px #0008); }
+.unit.ally img { filter: hue-rotate(250deg) drop-shadow(0 3px 2px #0008); }

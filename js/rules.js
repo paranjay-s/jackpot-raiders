@@ -1,7 +1,7 @@
 // Pure game rules: no screen, no timers. Easy to test (see test.js) and explain.
 export const RACERS = [
-  { emoji: '🐢', name: 'Shelly' }, { emoji: '🐇', name: 'Hops' },
-  { emoji: '🦊', name: 'Rusty' },  { emoji: '🐷', name: 'Oinky' },
+  { emoji: '🐢', name: 'Shelly', img: 'assets/turtle.webp' }, { emoji: '🐇', name: 'Hops', img: 'assets/rabbit.webp' },
+  { emoji: '🦊', name: 'Rusty', img: 'assets/fox.webp' },     { emoji: '🐷', name: 'Oinky', img: 'assets/pig.webp' },
 ];
 export const BET = 20;
 export const SPIN_COST = 30;

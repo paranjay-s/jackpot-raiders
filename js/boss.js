@@ -213,8 +213,8 @@ function draw() {
         ${i === f.weak ? '<b class="tag gold">⭐ WEAK SPOT ×2</b>' : ''}
       </div>
       <div class="units">
-        ${i === f.allyLane ? '<div class="unit ally">🎖️🎖️<small>ALLY</small></div>' : ''}
-        ${i === lane ? '<div class="unit me">🪖🪖🪖<small>YOU</small></div>' : ''}
+        ${i === f.allyLane ? '<div class="unit ally"><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><small>ALLY</small></div>' : ''}
+        ${i === lane ? '<div class="unit me"><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><img src="assets/soldier.webp" alt=""><small>YOU</small></div>' : ''}
       </div>
       <div class="lane-name">${LANES[i]}</div>
     </div>`).join('');
